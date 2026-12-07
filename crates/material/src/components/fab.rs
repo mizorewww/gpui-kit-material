@@ -486,7 +486,7 @@ mod tests {
     use crate::{color::ColorRole, icons::IconName, motion};
     use gpui::{
         Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
-        TestAppContext, VisualTestContext, Window, div, px, size,
+        TestAppContext, Window, div, px, size,
     };
     use std::time::Duration;
 
@@ -522,7 +522,7 @@ mod tests {
 
     /// The shadows painted, in the frame last drawn.
     #[cfg(feature = "gpui-fast")]
-    fn shadows(cx: &mut VisualTestContext) -> Vec<String> {
+    fn shadows(cx: &mut gpui::VisualTestContext) -> Vec<String> {
         cx.update(|window, _| {
             window
                 .painted_scene()
