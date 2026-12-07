@@ -12,21 +12,6 @@ use super::prelude::*;
 use gpui_base::input::InputState;
 use std::rc::Rc;
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FORMATS: [&str; 3] = ["MM/DD/YYYY", "DD/MM/YYYY", "YYYY MM DD"];
 const DATE_FORMATS: [DateFormat; 3] = DateFormat::ALL;
 
@@ -155,10 +140,6 @@ pub static PLAYGROUND: Playground = Playground {
     code,
 };
 
-fn short_month(month: u32) -> &'static str {
-    &MONTHS[(month as usize + 11) % 12][..3]
-}
-
 /// An ISO `YYYY-MM-DD` date from a Text control.
 fn iso(text: &str) -> Option<Date> {
     Date::strptime("%Y-%m-%d", text.trim()).ok()
@@ -171,8 +152,6 @@ fn to_iso(date: Option<Date>) -> SharedString {
 
 /// English date picker strings in date format `format`.
 fn labels(range: bool, format: DateFormat) -> DatePickerLabels {
-    let s = SharedString::new_static;
-    let short = |d: Date| format!("{} {}", short_month(d.month() as u32), d.day());
     let hint = SharedString::new_static(
         FORMATS[DATE_FORMATS
             .iter()
@@ -181,70 +160,15 @@ fn labels(range: bool, format: DateFormat) -> DatePickerLabels {
     );
     DatePickerLabels {
         title: if range {
-            s("Select dates")
+            SharedString::new_static("Select dates")
         } else {
-            s("Select date")
+            SharedString::new_static("Select date")
         },
-        no_selection: if range {
-            s("Start date – End date")
-        } else {
-            s("Selected date")
-        },
-        input_headline: if range {
-            s("Enter dates")
-        } else {
-            s("Enter date")
-        },
-        confirm: s("OK"),
-        cancel: s("Cancel"),
-        clear: s("Clear"),
-        save: s("Save"),
-        close: s("Close"),
-        previous_month: s("Previous month"),
-        next_month: s("Next month"),
-        previous_year: s("Previous year"),
-        next_year: s("Next year"),
-        switch_to_input: s("Switch to text input"),
-        switch_to_calendar: s("Switch to calendar"),
-        choose_year: s("Choose year"),
-        choose_month: s("Choose month"),
-        date_field: s("Date"),
-        start_field: s("Start date"),
-        end_field: s("End date"),
         input_placeholder: hint.clone(),
         invalid_input: format!("Use {hint}").into(),
-        weekday: Rc::new(|w: Weekday| {
-            ["S", "M", "T", "W", "T", "F", "S"][w.to_sunday_zero_offset() as usize].into()
-        }),
-        month: Rc::new(|m| MONTHS[(m as usize + 11) % 12].into()),
-        month_short: Rc::new(|m| short_month(m).into()),
-        month_year: Rc::new(|y, m| format!("{} {y}", MONTHS[(m as usize + 11) % 12]).into()),
-        headline: Rc::new(|d: Date| {
-            format!(
-                "{}, {} {}",
-                WEEKDAYS[d.weekday().to_monday_zero_offset() as usize],
-                short_month(d.month() as u32),
-                d.day()
-            )
-            .into()
-        }),
-        range_headline: Rc::new(move |a, b| {
-            let part = |d: Option<Date>, empty: &str| d.map(short).unwrap_or(empty.into());
-            format!("{} – {}", part(a, "Start date"), part(b, "End date")).into()
-        }),
-        accessible_date: Rc::new(|d: Date| {
-            format!(
-                "{} {} {}, {}",
-                WEEKDAYS[d.weekday().to_monday_zero_offset() as usize],
-                MONTHS[d.month() as usize - 1],
-                d.day(),
-                d.year()
-            )
-            .into()
-        }),
-        number: Rc::new(|n| n.to_string().into()),
         format_input: Rc::new(move |d| format.format(d)),
         parse_input: Rc::new(move |text| format.parse(text)),
+        ..crate::pages::date_time_pickers::date_labels(range)
     }
 }
 

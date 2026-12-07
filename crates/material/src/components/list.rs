@@ -985,12 +985,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn the_row_toggles_its_switch_and_ignores_input_while_disabled(cx: &mut TestAppContext) {

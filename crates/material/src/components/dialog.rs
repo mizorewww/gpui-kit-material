@@ -1185,13 +1185,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-        cx.run_until_parked();
-    }
+    use crate::components::test_util::draw_parked as draw;
 
     fn key(cx: &mut VisualTestContext, key: &str) {
         let keystroke =

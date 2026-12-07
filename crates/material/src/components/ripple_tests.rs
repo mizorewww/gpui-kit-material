@@ -10,12 +10,7 @@ use gpui::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 
 fn touch(cx: &mut VisualTestContext, phase: TouchPhase, position: gpui::Point<gpui::Pixels>) {
     cx.simulate_event(TouchEvent {

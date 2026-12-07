@@ -61,12 +61,7 @@ mod tests {
                 )
         }
     }
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|w, cx| {
-            w.refresh();
-            w.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
     #[gpui::test]
     fn controls_keep_base_input_and_disabled_semantics(cx: &mut TestAppContext) {
         cx.update(|cx| {

@@ -36,14 +36,10 @@ const GEOMETRY: [[(f32, f32, f32); 2]; MAX_LEVEL as usize] = [
     [(4., 4., 0.), (8., 12., 6.)],
 ];
 
-fn shadow_color(opacity: f32) -> Hsla {
-    let mut shadow = color(ColorRole::SHADOW);
-    shadow.a *= opacity;
-    shadow.into()
-}
-
-fn layer(y: f32, blur: f32, spread: f32, opacity: f32) -> BoxShadow {
-    BoxShadow::new(px(0.), px(y), shadow_color(opacity))
+fn layer(y: f32, blur: f32, spread: f32, shadow: Hsla, opacity: f32) -> BoxShadow {
+    let mut color = shadow;
+    color.a *= opacity;
+    BoxShadow::new(px(0.), px(y), color)
         .blur_radius(px(blur))
         .spread_radius(px(spread))
 }
@@ -54,13 +50,17 @@ fn layer(y: f32, blur: f32, spread: f32, opacity: f32) -> BoxShadow {
 /// way before interpolating shadow lists, so a transition to or from level 0
 /// keeps matched entries.
 pub fn layers(level: u8) -> [BoxShadow; 2] {
+    let shadow: Hsla = color(ColorRole::SHADOW).into();
     match level.min(MAX_LEVEL) {
-        0 => std::array::from_fn(|_| layer(0., 0., 0., 0.)),
+        0 => {
+            let empty = layer(0., 0., 0., shadow, 0.);
+            [empty.clone(), empty]
+        }
         level => {
             let [key, ambient] = GEOMETRY[level as usize - 1];
             [
-                layer(key.0, key.1, key.2, KEY_OPACITY),
-                layer(ambient.0, ambient.1, ambient.2, AMBIENT_OPACITY),
+                layer(key.0, key.1, key.2, shadow, KEY_OPACITY),
+                layer(ambient.0, ambient.1, ambient.2, shadow, AMBIENT_OPACITY),
             ]
         }
     }

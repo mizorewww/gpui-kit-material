@@ -116,6 +116,11 @@ pub fn set_motion_scheme(scheme: MotionScheme) {
     SCHEME.set(scheme);
 }
 
+#[cfg(feature = "buttons")]
+pub(crate) fn current_scheme() -> MotionScheme {
+    SCHEME.get()
+}
+
 /// Former name of [`set_motion_scheme`]; it read like `theme::apply_scheme`,
 /// which applies a color scheme.
 #[deprecated(note = "renamed to `motion::set_motion_scheme`")]
@@ -127,34 +132,117 @@ pub fn curve(token: MotionToken) -> MotionCurve {
     SCHEME.get().resolve(token)
 }
 
-/// The curve a transition plays under the current scheme and motion
-/// preference. Spatial tokens finish through [`token_policy`] in both
-/// schemes. Standard follows m3e's reduced-motion tokens, which replace the
-/// default and slow effects springs with the fast one; Expressive follows
-/// md3.io, whose effects keep their own curve.
-fn effective_curve(token: MotionToken, cx: &App) -> MotionCurve {
+const fn is_effects_token(token: MotionToken) -> bool {
+    matches!(
+        token,
+        MotionToken::FastEffects | MotionToken::DefaultEffects | MotionToken::SlowEffects
+    )
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CurveId {
+    scheme: MotionScheme,
+    token: MotionToken,
+}
+
+impl CurveId {
+    const COUNT: usize = 12;
+
+    const fn index(self) -> usize {
+        let scheme = match self.scheme {
+            MotionScheme::Standard => 0,
+            MotionScheme::Expressive => 1,
+        };
+        let token = match self.token {
+            MotionToken::FastSpatial => 0,
+            MotionToken::DefaultSpatial => 1,
+            MotionToken::SlowSpatial => 2,
+            MotionToken::FastEffects => 3,
+            MotionToken::DefaultEffects => 4,
+            MotionToken::SlowEffects => 5,
+        };
+        scheme * 6 + token
+    }
+
+    const fn from_index(index: usize) -> Self {
+        let scheme = if index < 6 {
+            MotionScheme::Standard
+        } else {
+            MotionScheme::Expressive
+        };
+        let token = match index % 6 {
+            0 => MotionToken::FastSpatial,
+            1 => MotionToken::DefaultSpatial,
+            2 => MotionToken::SlowSpatial,
+            3 => MotionToken::FastEffects,
+            4 => MotionToken::DefaultEffects,
+            _ => MotionToken::SlowEffects,
+        };
+        Self { scheme, token }
+    }
+
+    fn policy(self) -> gpui_base::Transition {
+        TOKEN_POLICIES.with(|policies| policies[self.index()].clone())
+    }
+}
+
+thread_local! {
+    /// Cached Base transitions for the 12 built-in `(MotionScheme, MotionToken)`
+    /// curves. Cloning a cached transition increments one `Rc` instead of
+    /// allocating two boxed closures and re-solving spring durations per render.
+    static TOKEN_POLICIES: [gpui_base::Transition; CurveId::COUNT] =
+        std::array::from_fn(|index| {
+            let id = CurveId::from_index(index);
+            let resolved = id.scheme.resolve(id.token);
+            gpui_base::Transition::new(resolved.duration())
+                .ease(resolved.ease())
+                .reduced_motion(if is_effects_token(id.token) {
+                    gpui_base::ReducedMotion::Continue
+                } else {
+                    gpui_base::ReducedMotion::Finish
+                })
+        });
+}
+
+/// The curve ID a transition plays under the current scheme and motion preference.
+fn effective_curve_id(token: MotionToken, cx: &App) -> CurveId {
     let scheme = SCHEME.get();
-    scheme.resolve(match token {
+    let effective = match token {
         MotionToken::DefaultEffects | MotionToken::SlowEffects
             if scheme == MotionScheme::Standard && cx.reduce_motion() =>
         {
             MotionToken::FastEffects
         }
         token => token,
-    })
+    };
+    CurveId {
+        scheme,
+        token: effective,
+    }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+/// The curve a transition plays under the current scheme and motion
+/// preference. Spatial tokens finish through [`CurveId::policy`] in both
+/// schemes. Standard follows m3e's reduced-motion tokens, which replace the
+/// default and slow effects springs with the fast one; Expressive follows
+/// md3.io, whose effects keep their own curve.
+#[cfg(test)]
+fn effective_curve(token: MotionToken, cx: &App) -> MotionCurve {
+    let id = effective_curve_id(token, cx);
+    id.scheme.resolve(id.token)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct RunningCurve {
-    curve: MotionCurve,
+    curve: CurveId,
     running: bool,
 }
 
 impl RunningCurve {
-    fn resolve(self, requested: MotionCurve) -> MotionCurve {
+    fn resolve(self, requested: CurveId) -> CurveId {
         if self.running { self.curve } else { requested }
     }
-    fn record(&mut self, resolved: MotionCurve, status: gpui_base::MotionStatus) {
+    fn record(&mut self, resolved: CurveId, status: gpui_base::MotionStatus) {
         self.curve = resolved;
         self.running = matches!(
             status,
@@ -163,31 +251,136 @@ impl RunningCurve {
     }
 }
 
-fn token_policy(resolved: MotionCurve, token: MotionToken) -> gpui_base::Transition {
-    gpui_base::Transition::new(resolved.duration())
-        .ease(resolved.ease())
-        .reduced_motion(match token {
-            MotionToken::FastEffects | MotionToken::DefaultEffects | MotionToken::SlowEffects => {
-                gpui_base::ReducedMotion::Continue
+/// Inline storage for one token transition channel so composite playback
+/// handles can keep multiple channels behind a single `Rc<RefCell<_>>`.
+pub(crate) struct TokenChannel<T> {
+    state: Option<gpui_base::TransitionState<T>>,
+    curve: Option<RunningCurve>,
+    target: Option<T>,
+    status: gpui_base::MotionStatus,
+}
+
+impl<T> Default for TokenChannel<T> {
+    fn default() -> Self {
+        Self {
+            state: None,
+            curve: None,
+            target: None,
+            status: gpui_base::MotionStatus::Idle,
+        }
+    }
+}
+
+impl<T: gpui_base::Interpolate + PartialEq + 'static> TokenChannel<T> {
+    pub(crate) fn follow(
+        &mut self,
+        target: T,
+        token: MotionToken,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> T {
+        self.sample(target, token, window, cx).value
+    }
+
+    pub(crate) fn resample(
+        &mut self,
+        token: MotionToken,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<gpui_base::MotionValue<T>> {
+        let target = self.target.clone()?;
+        Some(self.sample(target, token, window, cx))
+    }
+
+    pub(crate) fn sample(
+        &mut self,
+        target: T,
+        token: MotionToken,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> gpui_base::MotionValue<T> {
+        let finish_immediately = cx.reduce_motion() && !is_effects_token(token);
+        let requested = effective_curve_id(token, cx);
+        let mut active = self.curve.unwrap_or(RunningCurve {
+            curve: requested,
+            running: false,
+        });
+
+        if !active.running {
+            let unchanged = self.target.as_ref() == Some(&target);
+            if self.target.is_none() || unchanged || finish_immediately {
+                let status = if finish_immediately {
+                    // Matches gpui_base adopting `from = target` under Finish.
+                    self.state = None;
+                    self.status = gpui_base::MotionStatus::Idle;
+                    gpui_base::MotionStatus::Finished
+                } else if self.target.is_none() {
+                    self.status = gpui_base::MotionStatus::Idle;
+                    gpui_base::MotionStatus::Idle
+                } else {
+                    self.status
+                };
+                if !unchanged {
+                    self.target = Some(target.clone());
+                }
+                active.record(requested, status);
+                self.curve = Some(active);
+                return gpui_base::MotionValue {
+                    value: target,
+                    status,
+                };
             }
-            _ => gpui_base::ReducedMotion::Finish,
-        })
+
+            let policy = requested.policy();
+            let state = self.state.get_or_insert_with(|| {
+                let state = gpui_base::TransitionState::default();
+                if let Some(previous) = self.target.clone() {
+                    state.sample(previous, policy.clone(), window, cx);
+                }
+                state
+            });
+            self.target = Some(target.clone());
+            let sample = state.sample(target, policy, window, cx);
+            active.record(requested, sample.status);
+            self.curve = Some(active);
+            self.status = sample.status;
+            return sample;
+        }
+
+        let state = self
+            .state
+            .get_or_insert_with(gpui_base::TransitionState::default);
+        // An unmounted channel may have settled without being sampled. Let
+        // Base evaluate its old target before choosing the next target's curve.
+        if let Some(previous) = self.target.clone() {
+            let old = state.sample(previous, active.curve.policy(), window, cx);
+            active.record(active.curve, old.status);
+        }
+        let resolved = active.resolve(requested);
+        self.target = Some(target.clone());
+        let sample = state.sample(target, resolved.policy(), window, cx);
+        active.record(resolved, sample.status);
+        self.curve = Some(active);
+        self.status = if finish_immediately {
+            self.state = None;
+            gpui_base::MotionStatus::Idle
+        } else {
+            sample.status
+        };
+        sample
+    }
 }
 
 /// Caller-owned token channel. Keeps the active curve and Base reversal clock
 /// across virtual unmounts, without retaining a view or window.
 #[derive(Clone)]
 pub struct TokenTransitionState<T> {
-    state: gpui_base::TransitionState<T>,
-    curve: std::rc::Rc<std::cell::Cell<Option<RunningCurve>>>,
-    target: std::rc::Rc<std::cell::RefCell<Option<T>>>,
+    inner: std::rc::Rc<std::cell::RefCell<TokenChannel<T>>>,
 }
 impl<T> Default for TokenTransitionState<T> {
     fn default() -> Self {
         Self {
-            state: Default::default(),
-            curve: Default::default(),
-            target: Default::default(),
+            inner: std::rc::Rc::new(std::cell::RefCell::new(TokenChannel::default())),
         }
     }
 }
@@ -196,7 +389,7 @@ impl<T: gpui_base::Interpolate + PartialEq + 'static> TokenTransitionState<T> {
     /// keeps its channels together in one entity rather than one each: what a view records
     /// and replays each frame grows with the entities read while it draws.
     pub fn follow(&self, target: T, token: MotionToken, window: &mut Window, cx: &mut App) -> T {
-        self.sample(target, token, window, cx).value
+        self.inner.borrow_mut().follow(target, token, window, cx)
     }
 
     /// Resample an initialized channel's current visual target, preserving
@@ -207,8 +400,7 @@ impl<T: gpui_base::Interpolate + PartialEq + 'static> TokenTransitionState<T> {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<gpui_base::MotionValue<T>> {
-        let target = self.target.borrow().clone()?;
-        Some(self.sample(target, token, window, cx))
+        self.inner.borrow_mut().resample(token, window, cx)
     }
 
     /// Sample while drawing, including for an unmounted owner forwarding a
@@ -221,29 +413,7 @@ impl<T: gpui_base::Interpolate + PartialEq + 'static> TokenTransitionState<T> {
         window: &mut Window,
         cx: &mut App,
     ) -> gpui_base::MotionValue<T> {
-        let requested = effective_curve(token, cx);
-        let mut active = self.curve.get().unwrap_or(RunningCurve {
-            curve: requested,
-            running: false,
-        });
-        // An unmounted channel may have settled without being sampled. Let
-        // Base evaluate its old target before choosing the next target's curve.
-        if active.running
-            && let Some(previous) = self.target.borrow().clone()
-        {
-            let old = self
-                .state
-                .sample(previous, token_policy(active.curve, token), window, cx);
-            active.record(active.curve, old.status);
-        }
-        let resolved = active.resolve(requested);
-        *self.target.borrow_mut() = Some(target.clone());
-        let sample = self
-            .state
-            .sample(target, token_policy(resolved, token), window, cx);
-        active.record(resolved, sample.status);
-        self.curve.set(Some(active));
-        sample
+        self.inner.borrow_mut().sample(target, token, window, cx)
     }
 }
 
@@ -279,16 +449,11 @@ where
     T: gpui_base::Interpolate + PartialEq + 'static,
 {
     let id = id.into();
-    let requested = effective_curve(token, cx);
+    let requested = effective_curve_id(token, cx);
     let running = running_curve(&id, window);
     let resolved = running.unwrap_or(requested);
-    let sample = gpui_base::transition_with_status(
-        id.clone(),
-        target,
-        token_policy(resolved, token),
-        window,
-        cx,
-    );
+    let sample =
+        gpui_base::transition_with_status(id.clone(), target, resolved.policy(), window, cx);
     let active = matches!(
         sample.status,
         gpui_base::MotionStatus::Running | gpui_base::MotionStatus::Delayed
@@ -304,14 +469,14 @@ thread_local! {
     /// on to a curve, so this is empty while nothing animates; keyed state for
     /// it would cost every settled control an entity and an element state that
     /// a scrolling list's held rows carry on every frame.
-    static RUNNING_CURVES: std::cell::RefCell<std::collections::HashMap<GlobalElementId, MotionCurve>> =
+    static RUNNING_CURVES: std::cell::RefCell<std::collections::HashMap<GlobalElementId, CurveId>> =
         std::cell::RefCell::default();
 }
 /// Past this many, entries left by channels unmounted while running are dropped.
 /// Dropping a live one only lets its next sample take the current scheme's curve.
 const RUNNING_CURVES_LIMIT: usize = 4096;
 
-fn running_curve(id: &ElementId, window: &mut Window) -> Option<MotionCurve> {
+fn running_curve(id: &ElementId, window: &mut Window) -> Option<CurveId> {
     if RUNNING_CURVES.with(|curves| curves.borrow().is_empty()) {
         return None;
     }
@@ -320,7 +485,7 @@ fn running_curve(id: &ElementId, window: &mut Window) -> Option<MotionCurve> {
     })
 }
 
-fn record_running_curve(id: ElementId, curve: Option<MotionCurve>, window: &mut Window) {
+fn record_running_curve(id: ElementId, curve: Option<CurveId>, window: &mut Window) {
     window.with_global_id(id, |id, _| {
         RUNNING_CURVES.with(|curves| {
             let mut curves = curves.borrow_mut();
@@ -418,9 +583,25 @@ impl Spring {
     /// m3e derives for every spring token (`packages/m3e-motion/src/linear.ts`,
     /// `FloatSpringSpec.getDurationNanos`).
     pub fn duration(self) -> Duration {
-        let spring = self.sanitized();
-        let millis = settle_estimate_millis(spring.stiffness as f64, spring.damping as f64, 1000.);
-        Duration::from_millis(millis.max(1))
+        // Fast path for the six built-in Standard tokens; matches
+        // `settle_estimate_millis` verbatim (pinned by unit tests).
+        let millis = if self == FAST_SPATIAL {
+            229
+        } else if self == DEFAULT_SPATIAL {
+            324
+        } else if self == SLOW_SPATIAL {
+            496
+        } else if self == FAST_EFFECTS {
+            149
+        } else if self == DEFAULT_EFFECTS {
+            230
+        } else if self == SLOW_EFFECTS {
+            326
+        } else {
+            let spring = self.sanitized();
+            settle_estimate_millis(spring.stiffness as f64, spring.damping as f64, 1000.).max(1)
+        };
+        Duration::from_millis(millis)
     }
 
     /// Position from rest at 0 toward 1 after `seconds`.
@@ -1358,5 +1539,122 @@ mod tests {
             window.draw(cx).clear(cx);
         });
         assert_eq!(*sample.borrow(), start);
+    }
+
+    #[test]
+    fn built_in_standard_spring_durations_match_settle_estimate() {
+        for spring in [
+            super::FAST_SPATIAL,
+            super::DEFAULT_SPATIAL,
+            super::SLOW_SPATIAL,
+            super::FAST_EFFECTS,
+            super::DEFAULT_EFFECTS,
+            super::SLOW_EFFECTS,
+        ] {
+            let computed = super::settle_estimate_millis(
+                spring.stiffness as f64,
+                spring.damping as f64,
+                1000.,
+            )
+            .max(1);
+            assert_eq!(
+                spring.duration(),
+                Duration::from_millis(computed),
+                "{spring:?}"
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn token_transition_state_fast_path_preserves_status_retarget_and_reduced_motion(
+        cx: &mut TestAppContext,
+    ) {
+        use super::{MotionScheme, MotionToken, TokenTransitionState};
+        use gpui_base::MotionStatus;
+
+        type Step = Box<dyn FnOnce(&mut Window, &mut App)>;
+        struct Runner(Option<Step>);
+        impl Render for Runner {
+            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                if let Some(step) = self.0.take() {
+                    step(window, cx);
+                }
+                div()
+            }
+        }
+
+        cx.update(|cx| {
+            gpui_base::init(cx);
+            cx.set_reduce_motion(false);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| Runner(None));
+        let run = |cx: &mut VisualTestContext, step: Step| {
+            view.update(cx, |runner, _| runner.0 = Some(step));
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            });
+        };
+
+        let channel = TokenTransitionState::<f32>::default();
+        // First sample adopts target immediately as Idle and keeps Idle while unchanged.
+        run(cx, {
+            let channel = channel.clone();
+            Box::new(move |window, cx| {
+                super::set_motion_scheme(MotionScheme::Expressive);
+                let first = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(first.value, 0.);
+                assert_eq!(first.status, MotionStatus::Idle);
+                let steady = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(steady.value, 0.);
+                assert_eq!(steady.status, MotionStatus::Idle);
+                // First change lazily initializes Base state and starts Running from 0 -> 1.
+                let start = channel.sample(1., MotionToken::FastSpatial, window, cx);
+                assert_eq!(start.value, 0.);
+                assert_eq!(start.status, MotionStatus::Running);
+            })
+        });
+        cx.executor().advance_clock(Duration::from_millis(100));
+        run(cx, {
+            let channel = channel.clone();
+            Box::new(move |window, cx| {
+                let mid = channel.sample(1., MotionToken::FastSpatial, window, cx);
+                assert!(mid.value > 0. && mid.value < 1.2, "mid={}", mid.value);
+                assert_eq!(mid.status, MotionStatus::Running);
+                // Reverse while running preserves current position.
+                let rev = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(rev.value, mid.value);
+                assert_eq!(rev.status, MotionStatus::Running);
+            })
+        });
+        // Settle naturally: status becomes Finished and stays Finished on steady reads.
+        cx.executor().advance_clock(Duration::from_secs(2));
+        run(cx, {
+            let channel = channel.clone();
+            Box::new(move |window, cx| {
+                let done = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(done.value, 0.);
+                assert_eq!(done.status, MotionStatus::Finished);
+                let again = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(again.value, 0.);
+                assert_eq!(again.status, MotionStatus::Finished);
+                // Enabling reduced motion on a spatial token finishes and resets `from = target`.
+                cx.set_reduce_motion(true);
+                let reduced = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(reduced.value, 0.);
+                assert_eq!(reduced.status, MotionStatus::Finished);
+                let reduced_change = channel.sample(1., MotionToken::FastSpatial, window, cx);
+                assert_eq!(reduced_change.value, 1.);
+                assert_eq!(reduced_change.status, MotionStatus::Finished);
+                // Restoring motion sees `from == target` => Idle until next target change.
+                cx.set_reduce_motion(false);
+                let restored = channel.sample(1., MotionToken::FastSpatial, window, cx);
+                assert_eq!(restored.value, 1.);
+                assert_eq!(restored.status, MotionStatus::Idle);
+                let next = channel.sample(0., MotionToken::FastSpatial, window, cx);
+                assert_eq!(next.value, 1.);
+                assert_eq!(next.status, MotionStatus::Running);
+            })
+        });
     }
 }

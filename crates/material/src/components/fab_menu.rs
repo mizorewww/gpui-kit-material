@@ -492,7 +492,7 @@ mod tests {
     use crate::{color::ColorRole, icons::IconName, motion};
     use gpui::{
         Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
-        TestAppContext, VisualTestContext, Window, div, prelude::FluentBuilder as _, px,
+        TestAppContext, Window, div, prelude::FluentBuilder as _, px,
     };
     use std::time::Duration;
 
@@ -559,12 +559,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn opening_grows_the_stack_and_closing_removes_it(cx: &mut TestAppContext) {
@@ -743,14 +738,7 @@ mod presentation_tests {
     }
 
     fn settle(cx: &mut VisualTestContext) {
-        for _ in 0..3 {
-            cx.executor()
-                .advance_clock(std::time::Duration::from_millis(800));
-            cx.update(|window, cx| {
-                window.refresh();
-                window.draw(cx).clear(cx);
-            });
-        }
+        crate::components::test_util::settle_steps(cx, 3, std::time::Duration::from_millis(800));
     }
 
     fn setup(

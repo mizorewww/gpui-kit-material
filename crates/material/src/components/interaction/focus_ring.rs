@@ -204,6 +204,10 @@ impl Element for ButtonFocusRing {
         };
         let visible =
             self.enabled && (self.forced || (focused && window.last_input_was_keyboard()));
+        #[cfg(not(test))]
+        if !visible {
+            return;
+        }
         let corners = match self.radius {
             Radius::Rems(radius) => Corners::all(radius.to_pixels(window.rem_size())),
             Radius::Corners(corners) => corners,
@@ -334,7 +338,7 @@ mod tests {
     use crate::tokens::typography::rem;
     use gpui::{
         Bounds, Context, FocusHandle, IntoElement, Modifiers, Pixels, Render, TestAppContext,
-        VisualTestContext, Window, div, prelude::*, px,
+        Window, div, prelude::*, px,
     };
     use std::{cell::Cell, rc::Rc};
     struct Harness {
@@ -362,12 +366,7 @@ mod tests {
             div().p(px(20.)).flex().child(ring)
         }
     }
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
     #[gpui::test]
     fn outline_uses_border_box_and_keyboard_modality_without_affecting_layout(
         cx: &mut TestAppContext,

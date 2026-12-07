@@ -172,7 +172,12 @@ impl Icon {
 }
 impl From<IconName> for Icon {
     fn from(name: IconName) -> Self {
-        Self::new(name.path())
+        Self {
+            style: Some(Style::Rounded),
+            inner: gpui_kit::component::Icon::default()
+                .path(SharedString::new_static(name.path()))
+                .size(crate::tokens::layout::ICON_SLOT),
+        }
     }
 }
 impl From<Symbol> for Icon {

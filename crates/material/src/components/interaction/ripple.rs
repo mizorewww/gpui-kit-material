@@ -23,10 +23,10 @@ struct Wave {
     expansion_generation: u64,
     fade_duration: Option<Duration>,
 }
-#[derive(Default)]
 struct RippleState {
     next: u64,
-    /// The owning button's ripple id, the parent of every wave id.
+    /// The owning element's ripple id, lazily wrapped as parent of wave ids on first press.
+    owner_id: ElementId,
     parent: Option<std::sync::Arc<ElementId>>,
     waves: Vec<Wave>,
     /// Whether a touch holds the current wave, and which touch, for its timeout.
@@ -37,6 +37,49 @@ struct RippleState {
     /// While a press is held: the window losing activation ends it, because
     /// its release may then go to another application and never arrive here.
     activation: Option<Subscription>,
+}
+
+impl RippleState {
+    fn new(owner_id: ElementId) -> Self {
+        Self {
+            next: 0,
+            owner_id,
+            parent: None,
+            waves: Vec::new(),
+            touch_held: false,
+            touch_generation: 0,
+            touch_pressed: None,
+            activation: None,
+        }
+    }
+}
+
+struct RippleMotion {
+    frames: Keyframes<f32>,
+    timing: Timing,
+    fade_normal: Transition,
+    fade_instant: Transition,
+}
+
+thread_local! {
+    static RIPPLE_MOTION: RippleMotion = {
+        let easing = Easing::cubic_bezier(0.4, 0., 0.2, 1.).expect("valid ripple easing");
+        let frames = Keyframes::try_new([Keyframe::new(0., 0.), Keyframe::new(1., 1.)])
+            .expect("valid ripple keyframes");
+        let timing = Timing::new(MOTION).ease(easing.clone());
+        let fade_normal = Transition::new(MOTION)
+            .reduced_motion(gpui_base::ReducedMotion::Continue)
+            .easing(easing.clone());
+        let fade_instant = Transition::new(Duration::ZERO)
+            .reduced_motion(gpui_base::ReducedMotion::Continue)
+            .easing(easing);
+        RippleMotion {
+            frames,
+            timing,
+            fade_normal,
+            fade_instant,
+        }
+    };
 }
 /// The expansion clock id of `key` for one expansion generation.
 fn expansion_key(key: &ElementId, generation: u64) -> ElementId {
@@ -67,8 +110,10 @@ impl RippleState {
         self.next += 1;
         let parent = self
             .parent
-            .clone()
-            .unwrap_or_else(|| std::sync::Arc::new(ElementId::Name("ripple".into())));
+            .get_or_insert_with(|| {
+                std::sync::Arc::new((self.owner_id.clone(), "ripple-wave").into())
+            })
+            .clone();
         let key = ElementId::NamedChild(parent, self.next.to_string().into());
         self.waves.push(Wave {
             id: self.next,
@@ -235,26 +280,18 @@ impl ButtonRipple {
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let state =
-            window.use_keyed_state((id.clone(), "ripple"), cx, |_, _| RippleState::default());
-        let reduced_motion = cx.reduce_motion();
-        // One update reconciles mounting and media; an idle, initialized ripple
-        // is only read, so drawing it writes nothing and allocates nothing.
-        let settled = {
-            let state = state.read(cx);
-            state.parent.is_some() && state.waves.is_empty()
-        };
-        let count = if settled {
+        let state = window.use_keyed_state((id.clone(), "ripple"), cx, |_, _| RippleState::new(id));
+        // One update reconciles mounting and media; an idle ripple (including on
+        // its first mount) is only read, so drawing it writes and allocates nothing.
+        let count = if state.read(cx).waves.is_empty() {
             0
         } else {
+            let reduced_motion = cx.reduce_motion();
             state.update(cx, |state, _| {
                 #[cfg(test)]
                 RIPPLE_WRITES.with(|writes| writes.set(writes.get() + 1));
                 if !mounted {
                     state.waves.clear();
-                }
-                if state.parent.is_none() {
-                    state.parent = Some(std::sync::Arc::new((id.clone(), "ripple-wave").into()));
                 }
                 for wave in &mut state.waves {
                     if wave.reduced_motion && !reduced_motion {
@@ -275,35 +312,42 @@ impl ButtonRipple {
         };
         let mut waves = Vec::new();
         if count > 0 {
-            let easing = Easing::cubic_bezier(0.4, 0., 0.2, 1.).expect("valid ripple easing");
-            let frames = Keyframes::try_new([Keyframe::new(0., 0.), Keyframe::new(1., 1.)])
-                .expect("valid ripple keyframes");
-            let timing = Timing::new(MOTION).ease(easing.clone());
             waves.reserve_exact(count);
-            for index in 0..count {
-                // Read one wave at a time; its ids are shared, not rebuilt.
-                let wave = state.read(cx).waves[index].clone();
-                let (key, expansion) = (wave.key.clone(), wave.expansion.clone());
-                let scale = animate_keyframes(expansion, &frames, timing.clone(), window, cx).value;
-                // The complete reference stylesheet retains opacity in transition-property
-                // under reduced motion. A running fade therefore keeps its original
-                // duration; only a newly released wave adopts the current media duration.
-                // An unpainted down/up pair adopts its first target (zero) directly.
-                let opacity = transition(
-                    (key, "opacity"),
-                    if wave.released { 0. } else { 0.1 },
-                    Transition::new(wave.fade_duration.unwrap_or(MOTION))
-                        .reduced_motion(gpui_base::ReducedMotion::Continue)
-                        .easing(easing.clone()),
-                    window,
-                    cx,
-                );
-                waves.push(PaintedWave {
-                    center: wave.center,
-                    radius: wave.radius * scale,
-                    opacity,
-                });
-            }
+            RIPPLE_MOTION.with(|motion| {
+                for index in 0..count {
+                    // Read one wave at a time; its ids are shared, not rebuilt.
+                    let wave = state.read(cx).waves[index].clone();
+                    let (key, expansion) = (wave.key.clone(), wave.expansion.clone());
+                    let scale = animate_keyframes(
+                        expansion,
+                        &motion.frames,
+                        motion.timing.clone(),
+                        window,
+                        cx,
+                    )
+                    .value;
+                    // The complete reference stylesheet retains opacity in transition-property
+                    // under reduced motion. A running fade therefore keeps its original
+                    // duration; only a newly released wave adopts the current media duration.
+                    // An unpainted down/up pair adopts its first target (zero) directly.
+                    let fade_policy = match wave.fade_duration {
+                        Some(Duration::ZERO) => motion.fade_instant.clone(),
+                        _ => motion.fade_normal.clone(),
+                    };
+                    let opacity = transition(
+                        (key, "opacity"),
+                        if wave.released { 0. } else { 0.1 },
+                        fade_policy,
+                        window,
+                        cx,
+                    );
+                    waves.push(PaintedWave {
+                        center: wave.center,
+                        radius: wave.radius * scale,
+                        opacity,
+                    });
+                }
+            });
         }
         Self {
             child: child.into_any_element(),
@@ -399,37 +443,40 @@ impl Element for ButtonRipple {
         // Reference ripple z-index:0 covers the static label/icon as well as
         // the background; the separate focus outline is painted after us.
         self.child.paint(window, cx);
-        let border = self.border.to_pixels(window.rem_size());
-        // CSS absolute inset:0 uses the padding box, while wave coordinates and
-        // diameter come from the outer DOM bounds. Preserve its border-width
-        // offset, including the inherited (not border-subtracted) corner radius.
-        let clip = Bounds::new(
-            bounds.origin + point(border.left, border.top),
-            size(
-                bounds.size.width - border.left - border.right,
-                bounds.size.height - border.top - border.bottom,
-            ),
-        );
-        let radius = self.radius.to_pixels(window.rem_size());
-        for wave in &self.waves {
-            if wave.opacity > 0.
-                && let Some(path) = super::ripple_clip::paint_path(
-                    clip,
-                    radius,
-                    clip.origin + wave.center,
-                    wave.radius,
-                )
-            {
-                let mut color = self.color;
-                color.a *= wave.opacity;
-                #[cfg(test)]
+        if !self.waves.is_empty() {
+            let rem_size = window.rem_size();
+            let border = self.border.to_pixels(rem_size);
+            // CSS absolute inset:0 uses the padding box, while wave coordinates and
+            // diameter come from the outer DOM bounds. Preserve its border-width
+            // offset, including the inherited (not border-subtracted) corner radius.
+            let clip = Bounds::new(
+                bounds.origin + point(border.left, border.top),
+                size(
+                    bounds.size.width - border.left - border.right,
+                    bounds.size.height - border.top - border.bottom,
+                ),
+            );
+            let radius = self.radius.to_pixels(rem_size);
+            for wave in &self.waves {
+                if wave.opacity > 0.
+                    && let Some(path) = super::ripple_clip::paint_path(
+                        clip,
+                        radius,
+                        clip.origin + wave.center,
+                        wave.radius,
+                    )
                 {
-                    #[cfg(feature = "buttons")]
-                    tests::record_paint(color, radius, border);
-                    WAVES_PAINTED.with(|painted| painted.set(painted.get() + 1));
-                    LAST_WAVE_CORNERS.with(|corners| corners.set(Some(radius)));
+                    let mut color = self.color;
+                    color.a *= wave.opacity;
+                    #[cfg(test)]
+                    {
+                        #[cfg(feature = "buttons")]
+                        tests::record_paint(color, radius, border);
+                        WAVES_PAINTED.with(|painted| painted.set(painted.get() + 1));
+                        LAST_WAVE_CORNERS.with(|corners| corners.set(Some(radius)));
+                    }
+                    window.paint_path(path, color);
                 }
-                window.paint_path(path, color);
             }
         }
         let state = self.state.downgrade();
@@ -674,12 +721,7 @@ mod tests {
             div().p(px(20.)).child(ripple)
         }
     }
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
     #[gpui::test]
     fn pointer_waves_expand_fade_overlap_and_leave_activation_to_base(cx: &mut TestAppContext) {
         cx.update(gpui_base::init);

@@ -15,15 +15,15 @@ enum Space {
 /// the reference's disabled `color-mix` endpoints use Oklab in Chromium.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CssColor {
-    expression: Arc<Expression>,
+    expression: Expression,
     space: Space,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Expression {
     Role(ColorRole, f32),
     Constant(Rgba),
-    Mix(Vec<(CssColor, f64)>),
+    Mix(Arc<Vec<(CssColor, f64)>>),
 }
 
 impl CssColor {
@@ -40,11 +40,8 @@ impl CssColor {
         Self::leaf(Expression::Constant(gpui::rgba(0)), Space::LegacySrgb)
     }
 
-    fn leaf(expression: Expression, space: Space) -> Self {
-        Self {
-            expression: Arc::new(expression),
-            space,
-        }
+    const fn leaf(expression: Expression, space: Space) -> Self {
+        Self { expression, space }
     }
 
     pub(super) fn resolve(&self) -> Rgba {
@@ -52,7 +49,7 @@ impl CssColor {
     }
 
     fn resolve_with(&self, role_color: &impl Fn(ColorRole) -> Rgba) -> Rgba {
-        match self.expression.as_ref() {
+        match &self.expression {
             Expression::Role(role, alpha) => {
                 let mut color = role_color(*role);
                 color.a *= alpha;
@@ -65,9 +62,9 @@ impl CssColor {
 
     fn append_terms(&self, terms: &mut Vec<(Self, f64)>, weight: f64, space: Space) {
         if self.space == space
-            && let Expression::Mix(children) = self.expression.as_ref()
+            && let Expression::Mix(children) = &self.expression
         {
-            for (child, child_weight) in children {
+            for (child, child_weight) in children.as_ref() {
                 child.append_terms(terms, weight * child_weight, space);
             }
         } else if let Some((_, existing)) = terms.iter_mut().find(|(color, _)| color == self) {
@@ -96,11 +93,11 @@ impl Interpolate for CssColor {
         // history tree. A legacy mixture entering Oklab remains one conversion
         // boundary; subsequent modern mixtures flatten above it. Button targets
         // are leaves, so repeated interruptions have at most two mixture levels.
-        let mut terms = Vec::new();
+        let mut terms = Vec::with_capacity(2);
         self.append_terms(&mut terms, 1. - f64::from(progress), space);
         target.append_terms(&mut terms, f64::from(progress), space);
         Self {
-            expression: Arc::new(Expression::Mix(terms)),
+            expression: Expression::Mix(Arc::new(terms)),
             space,
         }
     }
@@ -353,14 +350,14 @@ mod tests {
                 CssColor::role(ColorRole::ON_PRIMARY)
             };
             current = current.interpolate(&next, 0.1);
-            let Expression::Mix(terms) = current.expression.as_ref() else {
+            let Expression::Mix(terms) = &current.expression else {
                 panic!("expected mix")
             };
             assert_eq!(terms.len(), 2);
             assert!(
                 terms
                     .iter()
-                    .all(|(color, _)| !matches!(color.expression.as_ref(), Expression::Mix(_)))
+                    .all(|(color, _)| !matches!(&color.expression, Expression::Mix(_)))
             );
         }
         let changed = current.resolve_with(&|_| gpui::rgb(0xff0000));
@@ -425,14 +422,14 @@ mod tests {
                 CssColor::role(ColorRole::ON_PRIMARY)
             };
             current = current.interpolate(&next, 0.0001);
-            let Expression::Mix(terms) = current.expression.as_ref() else {
+            let Expression::Mix(terms) = &current.expression else {
                 panic!("expected modern mixture")
             };
             assert_eq!(current.space, Space::ModernOklab);
             assert!(terms.len() <= 3);
             let nested: Vec<_> = terms
                 .iter()
-                .filter(|(color, _)| matches!(color.expression.as_ref(), Expression::Mix(_)))
+                .filter(|(color, _)| matches!(&color.expression, Expression::Mix(_)))
                 .collect();
             assert_eq!(nested.len(), 1);
             assert_eq!(nested[0].0, legacy);

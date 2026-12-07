@@ -418,7 +418,7 @@ mod tests {
     use super::*;
     use crate::components::focus::test_rings;
     use core::prelude::v1::test;
-    use gpui::{Context, Modifiers, TestAppContext, VisualTestContext};
+    use gpui::{Context, Modifiers, TestAppContext};
 
     struct Harness;
     impl Render for Harness {
@@ -434,12 +434,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn tile_buttons_show_the_inner_ring_only_for_keyboard_focus(cx: &mut TestAppContext) {

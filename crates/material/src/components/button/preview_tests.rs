@@ -42,10 +42,7 @@ impl Render for Probe {
 }
 fn settle(cx: &mut VisualTestContext) {
     for _ in 0..2 {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
+        crate::components::test_util::draw(cx);
         cx.executor().advance_clock(Duration::from_secs(1));
     }
 }
