@@ -7,6 +7,27 @@ commit messages.
 
 Nothing yet.
 
+## gpui-kit-material 0.6.0 (2026-12-07)
+
+`gpui-kit-material` 0.6.0 follows `gpui-kit` 0.13.0 (with `gpui-base` 0.13.0, `gpui-pre`
+0.3.16 and `gpui-fast` 0.1.22) and `gpui-material-symbols` 0.5.0, and requires
+`gpui-kit-material-color` 0.1.1 (unchanged, so not released again). Kit 0.13 is a minor
+release with breaking changes, so this is one too. No Material API changes.
+
+### Changed
+
+- Depend on `gpui-kit` and `gpui-base` 0.13.0 and `gpui-material-symbols` 0.5.0. Use
+  `gpui-kit = "0.13.0"` in your application so that one Kit, GPUI and icon set resolve.
+- `gpui_kit::open_window` now returns a `Task` that resolves once the window is open, and
+  its builder must be `'static`. `.await` it, or call `.detach_and_log_err(cx)`; dropping
+  it cancels the window. The crate's quick start does the latter.
+- With the `gpui-fast` feature, `gpui-fast` is pinned to `=0.1.22`, the release Kit
+  0.13.0 names.
+- The consumer patch set (docs/ARCHITECTURE.md) moves to this release's revision
+  (`1130076`), with the same engine patches rebased onto `gpui-pre` 0.3.16 and `gpui-fast`
+  0.1.22. `gpui-pre-apple` no longer carries its own `sbix` color-font detection:
+  `gpui-pre` 0.3.16 detects `sbix`, `COLR` and `CBDT` fonts itself.
+
 ## gpui-kit-material 0.5.1 (2026-12-07)
 
 `gpui-kit-material` 0.5.1 is a patch release with behavior-preserving render, motion,
