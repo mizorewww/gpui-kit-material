@@ -80,32 +80,41 @@ impl Paint {
     }
 }
 
+struct ThemeState {
+    paint: Paint,
+    scoped: Option<Scheme>,
+}
+
+impl ThemeState {
+    fn active(&self) -> &Scheme {
+        self.scoped.as_ref().unwrap_or(&self.paint.current)
+    }
+}
+
 thread_local! {
-    // GPUI renders application chrome and overlays on its UI thread, so a
-    // thread-local paint keeps role lookups context-free without globals
-    // that need `&App`.
-    static PAINT: RefCell<Paint> = RefCell::new(Paint {
-        target: None,
-        from: Scheme::from_palette(PaletteId::Paper),
-        current: Scheme::from_palette(PaletteId::Paper),
-        started: Instant::now(),
-        motion: motion::MotionScheme::Expressive.resolve(MotionToken::SlowEffects),
+    // GPUI renders application chrome and overlays on its UI thread, so a single
+    // thread-local holds both the application paint and the active `Scope`
+    // override, keeping role lookups context-free with one TLS borrow.
+    static THEME: RefCell<ThemeState> = RefCell::new(ThemeState {
+        paint: Paint {
+            target: None,
+            from: Scheme::from_palette(PaletteId::Paper),
+            current: Scheme::from_palette(PaletteId::Paper),
+            started: Instant::now(),
+            motion: motion::MotionScheme::Expressive.resolve(MotionToken::SlowEffects),
+        },
+        scoped: None,
     });
-    // The scheme of the scope being drawn (`crate::scope`), if any. Only a scope's
-    // phases set it, and they restore it before returning.
-    static SCOPED: RefCell<Option<Scheme>> = const { RefCell::new(None) };
 }
 
 /// Set the scoped scheme, returning the one it replaces.
 pub(crate) fn replace_scoped_scheme(scheme: Option<Scheme>) -> Option<Scheme> {
-    SCOPED.with(|scoped| scoped.replace(scheme))
+    THEME.with(|theme| std::mem::replace(&mut theme.borrow_mut().scoped, scheme))
 }
 
 /// `role` in the scope being drawn, or else in the application's paint.
 fn painted_role(role: ColorRole) -> Color {
-    SCOPED
-        .with(|scoped| scoped.borrow().as_ref().map(|scheme| scheme.get(role)))
-        .unwrap_or_else(|| PAINT.with(|paint| paint.borrow().current.get(role)))
+    THEME.with(|theme| theme.borrow().active().get(role))
 }
 
 /// Convert a kit color to GPUI's.
@@ -155,15 +164,13 @@ pub fn blend(from: Rgba, to: Rgba, t: f32) -> Rgba {
 /// The current paint as a whole, e.g. to mirror it into another toolkit's theme.
 /// Inside a [`crate::scope::Scope`], its scheme.
 pub fn scheme() -> Scheme {
-    SCOPED
-        .with(|scoped| *scoped.borrow())
-        .unwrap_or_else(|| PAINT.with(|paint| paint.borrow().current))
+    THEME.with(|theme| *theme.borrow().active())
 }
 
 /// Whether the painted scheme is a dark one. Mid-transition this follows
 /// whichever palette the paint is closer to.
 pub fn is_dark() -> bool {
-    scheme().is_dark()
+    THEME.with(|theme| theme.borrow().active().is_dark())
 }
 
 /// Whether the system currently asks for a dark appearance.
@@ -219,9 +226,10 @@ fn advance_paint(target: Scheme, cx: &App) -> (bool, bool) {
     let reduce_motion = cx.reduce_motion();
     let effects = motion::curve(MotionToken::SlowEffects);
     let now = cx.background_executor().now();
-    PAINT.with(|paint| {
-        paint
+    THEME.with(|theme| {
+        theme
             .borrow_mut()
+            .paint
             .advance(target, now, reduce_motion, effects)
     })
 }
@@ -386,13 +394,15 @@ pub fn init_component_theme(initial: Scheme, scale: f32, cx: &mut App) -> bool {
     if cx.try_global::<ComponentTheme>().is_none() {
         return false;
     }
-    PAINT.with(|paint| {
-        let mut paint = paint.borrow_mut();
+    let now = cx.background_executor().now();
+    let effects = motion::curve(MotionToken::SlowEffects);
+    THEME.with(|theme| {
+        let paint = &mut theme.borrow_mut().paint;
         paint.target = Some(initial);
         paint.from = initial;
         paint.current = initial;
-        paint.started = cx.background_executor().now();
-        paint.motion = motion::curve(MotionToken::SlowEffects);
+        paint.started = now;
+        paint.motion = effects;
     });
     if cx.try_global::<ComponentThemeBridge>().is_none() {
         cx.set_global(ComponentThemeBridge);

@@ -204,6 +204,10 @@ impl Element for ButtonFocusRing {
         };
         let visible =
             self.enabled && (self.forced || (focused && window.last_input_was_keyboard()));
+        #[cfg(not(test))]
+        if !visible {
+            return;
+        }
         let corners = match self.radius {
             Radius::Rems(radius) => Corners::all(radius.to_pixels(window.rem_size())),
             Radius::Corners(corners) => corners,
