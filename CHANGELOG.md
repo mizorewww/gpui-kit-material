@@ -7,6 +7,34 @@ commit messages.
 
 Nothing yet.
 
+## gpui-kit-material 0.5.1 (2026-12-07)
+
+`gpui-kit-material` 0.5.1 is a patch release with behavior-preserving render, motion,
+and interaction hot-path optimizations on `gpui-kit` 0.12.0 (`gpui-base` 0.12.0,
+`gpui-pre` 0.3.15, `gpui-fast` 0.1.20) and `gpui-material-symbols` 0.4.0. It requires
+`gpui-kit-material-color` 0.1.1 (unchanged, so not released again). No Material API
+changes.
+
+### Changed
+
+- Cache built-in Standard spring durations and all 12 `(MotionScheme, MotionToken)`
+  `gpui_base::Transition` policies in thread-local storage, add a lazy settled fast path
+  for `TokenTransitionState` / `TokenChannel`, and shrink `RunningCurve` entries (#55).
+- Inline leaf `CssColor` expressions, pack `ButtonTransitionPlayback` channels into one
+  shared state, read ripple geometry directly from `StyleRefinement`, skip empty flat
+  button/chip shadows, and register button `focus_out` inside `use_keyed_state` (#55).
+- Cache ripple keyframes/timing/fade policies, skip idle ripple/focus-ring paint work,
+  merge `PAINT` and `SCOPED` theme thread-locals, avoid copying `Scheme` in
+  `theme::is_dark`, resolve shadow color once per elevation level, and construct
+  `Icon::from(IconName)` without path re-parsing (#55).
+- Consolidate keyed states and inline transition channels in `MaterialCheckbox`, chips,
+  `MaterialRadio`, `MaterialSwitch`, `MaterialTabs`, and `TextField`; skip unchecked
+  checkbox mark canvases and settled color blends, cache outlined `TextField` label
+  width, allocate `MaterialTabs` `ScrollHandle` on demand, and update tab geometry spans
+  in place (#55).
+- The consumer patch set (`docs/ARCHITECTURE.md`) moves to this release's revision
+  (`daac280`).
+
 ## gpui-kit-material 0.5.0 (2026-12-01)
 
 `gpui-kit-material` 0.5.0 follows `gpui-kit` 0.12.0 (with `gpui-base` 0.12.0, `gpui-pre`

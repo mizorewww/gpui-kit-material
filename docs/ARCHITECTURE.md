@@ -163,18 +163,18 @@ one revision:
 ```toml
 [dependencies]
 gpui-kit = "0.12.0"
-gpui-kit-material = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "6d0fc25a05bf49b64aef71fac57ede533aac2f93" }
+gpui-kit-material = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "daac280ac3d496ca1c2935046435962b9f0531f0" }
 
 [patch.crates-io]
-gpui-kit = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "6d0fc25a05bf49b64aef71fac57ede533aac2f93" }
-gpui-pre = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "6d0fc25a05bf49b64aef71fac57ede533aac2f93" }
-gpui-pre-apple = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "6d0fc25a05bf49b64aef71fac57ede533aac2f93" }
-gpui-pre-web = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "6d0fc25a05bf49b64aef71fac57ede533aac2f93" }
-gpui-fast = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "6d0fc25a05bf49b64aef71fac57ede533aac2f93" }
+gpui-kit = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "daac280ac3d496ca1c2935046435962b9f0531f0" }
+gpui-pre = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "daac280ac3d496ca1c2935046435962b9f0531f0" }
+gpui-pre-apple = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "daac280ac3d496ca1c2935046435962b9f0531f0" }
+gpui-pre-web = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "daac280ac3d496ca1c2935046435962b9f0531f0" }
+gpui-fast = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "daac280ac3d496ca1c2935046435962b9f0531f0" }
 ```
 
 `[patch]` is read only from the top-level manifest, so it goes in your workspace root.
-The revision shown is `gpui-kit-material` 0.5.0's source, on Kit 0.12.0, gpui-fast
+The revision shown is `gpui-kit-material` 0.5.1's source, on Kit 0.12.0, gpui-fast
 0.1.20 and gpui-pre 0.3.15, with the engine patches of 0.1.3 (those that moved to Kit
 0.9.1, `98c72b8`, and the nested scroll containers' wheel on `gpui-fast`) apart from the
 ones those releases now contain: the lazy tab-stop index and `try_update` on `gpui-pre`,
