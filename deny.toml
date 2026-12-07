@@ -14,11 +14,8 @@ yanked = "deny"
 # dependencies: GPUI's tree holds several (paste, instant, rustybuzz, ttf-parser,
 # zvariant, zbus_names, rustls-pemfile) that only upstream can replace.
 unmaintained = "workspace"
-ignore = [
-    # chrono is unmaintained, with no replacement release. The pickers moved to jiff with
-    # gpui-kit 0.11, but the engine (gpui-pre, Zed's GPUI) still depends on it.
-    { id = "RUSTSEC-2026-0543", reason = "chrono: the GPUI engine depends on it" },
-]
+# No advisory is ignored: chrono (RUSTSEC-2026-0543) left the tree with gpui-kit 0.13.
+ignore = []
 
 [licenses]
 confidence-threshold = 0.9
