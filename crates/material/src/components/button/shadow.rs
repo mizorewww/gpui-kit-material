@@ -14,6 +14,11 @@ impl ShadowPair {
         Self(elevation::layers(level))
     }
 
+    /// Whether no layer has positive alpha (flat button at rest).
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.iter().all(|shadow| shadow.color.a <= 0.)
+    }
+
     /// What to paint: a fully transparent entry shows nothing, but would still be
     /// a primitive in the scene of every frame, as a flat button's both are.
     pub(super) fn into_shadows(self) -> Vec<BoxShadow> {

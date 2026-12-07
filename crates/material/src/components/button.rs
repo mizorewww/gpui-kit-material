@@ -469,7 +469,7 @@ pub(crate) struct PressState {
     /// Counts touches and mouse presses, so a touch's hold limit ends only that touch.
     press_generation: u64,
     focus: FocusHandle,
-    focus_out: Option<Subscription>,
+    focus_out: Subscription,
     /// The focus handle of a button whose caller gave it none.
     own_focus: FocusHandle,
     /// The visual channels of a button whose caller holds none. Each runs on its own
@@ -492,6 +492,11 @@ fn press_state(
 ) -> Entity<PressState> {
     let state = window.use_keyed_state((id, "material-press"), cx, |window, cx| {
         let own_focus = cx.focus_handle();
+        let resolved = focus.unwrap_or(&own_focus).clone();
+        let focus_out = cx.on_focus_out(&resolved, window, |state: &mut PressState, _, _, cx| {
+            state.keyboard = false;
+            cx.notify();
+        });
         let activation =
             cx.observe_window_activation(window, |state: &mut PressState, window, cx| {
                 if !window.is_window_active() {
@@ -507,18 +512,19 @@ fn press_state(
             outside_window: false,
             keyboard: false,
             press_generation: 0,
-            focus: focus.unwrap_or(&own_focus).clone(),
-            focus_out: None,
+            focus: resolved,
+            focus_out,
             own_focus,
             own_transitions: ButtonTransitionPlayback::default(),
             _activation: activation,
         }
     });
-    let focus = {
+    let rebind = {
         let state = state.read(cx);
-        focus.unwrap_or(&state.own_focus).clone()
+        let desired = focus.unwrap_or(&state.own_focus);
+        (state.focus != *desired).then(|| desired.clone())
     };
-    if state.read(cx).focus_out.is_none() || state.read(cx).focus != focus {
+    if let Some(focus) = rebind {
         let weak = state.downgrade();
         let subscription = window.on_focus_out(&focus, cx, move |_, _, cx| {
             let _ = weak.update(cx, |state, cx| {
@@ -529,7 +535,7 @@ fn press_state(
         state.update(cx, |state, _| {
             state.keyboard = false;
             state.focus = focus;
-            state.focus_out = Some(subscription);
+            state.focus_out = subscription;
         });
     }
     state
@@ -1024,30 +1030,22 @@ impl MaterialButton {
             .transition_playback
             .as_ref()
             .expect("set when the button renders");
-        let bg = playback::token_sample(
-            &transitions.background,
-            bg_target,
-            MotionToken::DefaultEffects,
-            window,
-            cx,
-        )
-        .resolve();
-        let fg = playback::token_sample(
-            &transitions.foreground,
-            fg_target,
-            MotionToken::DefaultEffects,
-            window,
-            cx,
-        )
-        .resolve();
-        let border = playback::token_sample(
-            &transitions.border,
-            border_target,
-            MotionToken::DefaultEffects,
-            window,
-            cx,
-        )
-        .resolve();
+        let (bg, fg, border) = {
+            let mut inner = transitions.inner.borrow_mut();
+            let bg = inner
+                .background
+                .follow(bg_target, MotionToken::DefaultEffects, window, cx)
+                .resolve();
+            let fg = inner
+                .foreground
+                .follow(fg_target, MotionToken::DefaultEffects, window, cx)
+                .resolve();
+            let border = inner
+                .border
+                .follow(border_target, MotionToken::DefaultEffects, window, cx)
+                .resolve();
+            (bg, fg, border)
+        };
         #[cfg(test)]
         if let Some(observer) = &self.colors_observer {
             observer.set((bg, fg, border));
@@ -1122,21 +1120,15 @@ impl MaterialButton {
             .transition_playback
             .as_ref()
             .expect("set when the button renders");
-        let opacity = playback::opacity_sample(
-            transitions,
-            playback::state_opacity(
-                self.active_state,
-                self.disabled,
-                // A forced press shows the ripple at rest: the press layer
-                // covering the whole container.
-                self.ripple && self.preview.is_none(),
-                active,
-                focused,
-                hovered,
-            ),
-            playback::opacity_policy(),
-            window,
-            cx,
+        let opacity_target = playback::state_opacity(
+            self.active_state,
+            self.disabled,
+            // A forced press shows the ripple at rest: the press layer
+            // covering the whole container.
+            self.ripple && self.preview.is_none(),
+            active,
+            focused,
+            hovered,
         );
         let level = match &self.palette {
             Some(palette) => palette.shadow_level(self.disabled, hovered, active),
@@ -1150,17 +1142,6 @@ impl MaterialButton {
                 active,
             ),
         };
-        let shadows = playback::token_sample(
-            &transitions.shadow,
-            shadow::ShadowPair::level(level),
-            MotionToken::DefaultEffects,
-            window,
-            cx,
-        );
-        #[cfg(test)]
-        if let Some(observer) = &self.effects_observer {
-            *observer.borrow_mut() = (opacity, shadows.clone());
-        }
         let target = match self.form {
             // Split segments morph their inner corners; outer ends stay round.
             Form::Segment(segment) => {
@@ -1181,13 +1162,24 @@ impl MaterialButton {
                 self.base.toggle && self.base.selected,
             ),
         };
-        let radius = playback::token_sample(
-            &transitions.radius,
-            target,
-            MotionToken::FastSpatial,
-            window,
-            cx,
-        );
+        let (opacity, shadows, radius) = {
+            let mut inner = transitions.inner.borrow_mut();
+            let opacity = inner.opacity.sample(opacity_target, window, cx);
+            let shadows = inner.shadow.follow(
+                shadow::ShadowPair::level(level),
+                MotionToken::DefaultEffects,
+                window,
+                cx,
+            );
+            let radius = inner
+                .radius
+                .follow(target, MotionToken::FastSpatial, window, cx);
+            (opacity, shadows, radius)
+        };
+        #[cfg(test)]
+        if let Some(observer) = &self.effects_observer {
+            *observer.borrow_mut() = (opacity, shadows.clone());
+        }
         #[cfg(test)]
         if let Some(observer) = &self.radius_observer {
             observer.set(radius);
@@ -1435,17 +1427,25 @@ fn bridge_hover(
         })
 }
 
-/// The ripple's ink and visibility from the final (caller-refined) style.
+/// The ripple's corners, borders, ink and visibility from the final
+/// (caller-refined) style refinement, without materializing a full `Style`.
 /// Base's opacity scope ends after child.paint, so apply the same local
 /// multiplier to the overlay (ancestor opacity remains in Window).
-fn ripple_ink(painted: &Style, fg: Rgba) -> (Rgba, bool) {
-    let mut ink = painted.text.color.map(Rgba::from).unwrap_or(fg);
-    ink.a *= painted.opacity.unwrap_or(1.);
-    let visible = painted.visibility == Visibility::Visible;
+fn ripple_style(
+    refined: &StyleRefinement,
+    fg: Rgba,
+) -> (Corners<AbsoluteLength>, Edges<AbsoluteLength>, Rgba, bool) {
+    let mut corners = Corners::<AbsoluteLength>::default();
+    corners.refine(&refined.corner_radii);
+    let mut border = Edges::<AbsoluteLength>::zero();
+    border.refine(&refined.border_widths);
+    let mut ink = refined.text.color.map(Rgba::from).unwrap_or(fg);
+    ink.a *= refined.opacity.unwrap_or(1.);
+    let visible = refined.visibility.unwrap_or(Visibility::Visible) == Visibility::Visible;
     if !visible {
         ink.a = 0.;
     }
-    (ink, visible)
+    (corners, border, ink, visible)
 }
 
 impl RenderOnce for MaterialButton {
@@ -1569,7 +1569,9 @@ impl RenderOnce for MaterialButton {
                         variant == ButtonVariant::Outlined && palette.is_none(),
                         |b| b.border(rem(g.outline)).border_color(border),
                     )
-                    .shadow(effects.shadows.into_shadows())
+                    .when(!effects.shadows.is_empty(), |b| {
+                        b.shadow(effects.shadows.into_shadows())
+                    })
                     .refine_style(&style)
             };
         }
@@ -1588,24 +1590,22 @@ impl RenderOnce for MaterialButton {
         let id = self.id;
         let enabled = !self.disabled;
         if let (Some(target), Some(layout)) = (target, root_layout) {
-            let visual = surface!(div().flex_grow(1.).min_w(px(0.)))
+            let mut visual = surface!(div().flex_grow(1.).min_w(px(0.)))
                 .h(rem(g.height))
                 .refine_style(&hit_target::height_of(&layout))
                 .children(leading)
                 .children(self.children)
                 .children(trailing)
                 .when_some(selector, |b, name| b.debug_selector(move || name));
-            let mut painted_style = Style::default();
-            let mut visual = visual;
-            painted_style.refine(visual.style());
-            let (ripple_color, ripple_visible) = ripple_ink(&painted_style, fg);
+            let (corner_radii, border_widths, ripple_color, ripple_visible) =
+                ripple_style(visual.style(), fg);
             let surface = ripple::ButtonRipple::new(
                 visual,
                 id,
                 ripple_on,
                 enabled && ripple_visible,
-                painted_style.corner_radii,
-                painted_style.border_widths,
+                corner_radii,
+                border_widths,
                 ripple_color,
                 window,
                 cx,
@@ -1633,16 +1633,15 @@ impl RenderOnce for MaterialButton {
             .children(trailing)
             .child(observer)
             .when_some(selector, |b, name| b.debug_selector(move || name));
-            let mut painted_style = Style::default();
-            painted_style.refine(base.style());
-            let (ripple_color, ripple_visible) = ripple_ink(&painted_style, fg);
+            let (corner_radii, border_widths, ripple_color, ripple_visible) =
+                ripple_style(base.style(), fg);
             let surface = ripple::ButtonRipple::new(
                 base,
                 id,
                 ripple_on,
                 enabled && ripple_visible,
-                painted_style.corner_radii,
-                painted_style.border_widths,
+                corner_radii,
+                border_widths,
                 ripple_color,
                 window,
                 cx,

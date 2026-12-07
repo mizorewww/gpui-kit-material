@@ -116,6 +116,11 @@ pub fn set_motion_scheme(scheme: MotionScheme) {
     SCHEME.set(scheme);
 }
 
+#[cfg(feature = "buttons")]
+pub(crate) fn current_scheme() -> MotionScheme {
+    SCHEME.get()
+}
+
 /// Former name of [`set_motion_scheme`]; it read like `theme::apply_scheme`,
 /// which applies a color scheme.
 #[deprecated(note = "renamed to `motion::set_motion_scheme`")]

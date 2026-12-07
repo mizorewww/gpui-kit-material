@@ -38,33 +38,89 @@ impl Default for ButtonTransitionInputs {
 /// after updating the Material motion scheme/theme.
 #[derive(Clone, Default)]
 pub struct ButtonTransitionPlayback {
-    last_sync: std::rc::Rc<std::cell::Cell<Option<SyncInputs>>>,
-    pub(super) background: motion::TokenTransitionState<CssColor>,
-    pub(super) foreground: motion::TokenTransitionState<CssColor>,
-    pub(super) border: motion::TokenTransitionState<CssColor>,
-    pub(super) radius: motion::TokenTransitionState<f32>,
-    pub(super) shadow: motion::TokenTransitionState<shadow::ShadowPair>,
-    pub(super) opacity: gpui_base::TransitionState<f32>,
-    opacity_target: std::rc::Rc<std::cell::Cell<f32>>,
+    pub(super) inner: std::rc::Rc<std::cell::RefCell<ButtonPlaybackInner>>,
 }
+
+#[derive(Default)]
+pub(super) struct ButtonPlaybackInner {
+    last_sync: Option<SyncInputs>,
+    pub(super) background: motion::TokenChannel<CssColor>,
+    pub(super) foreground: motion::TokenChannel<CssColor>,
+    pub(super) border: motion::TokenChannel<CssColor>,
+    pub(super) radius: motion::TokenChannel<f32>,
+    pub(super) shadow: motion::TokenChannel<shadow::ShadowPair>,
+    pub(super) opacity: OpacityChannel,
+}
+
+#[derive(Default)]
+pub(super) struct OpacityChannel {
+    state: Option<gpui_base::TransitionState<f32>>,
+    target: Option<f32>,
+    running: bool,
+}
+
+impl OpacityChannel {
+    #[cfg(test)]
+    pub(super) fn target(&self) -> f32 {
+        self.target.unwrap_or(0.)
+    }
+
+    pub(super) fn sample(&mut self, target: f32, window: &mut Window, cx: &mut App) -> f32 {
+        // `opacity_policy()` uses `ReducedMotion::Continue`, so a settled channel
+        // at the same target never needs a clock read or Base state clone.
+        if !self.running {
+            if self.target.is_none() {
+                self.target = Some(target);
+                return target;
+            }
+            if self.target == Some(target) {
+                return target;
+            }
+            let policy = opacity_policy();
+            let state = self.state.get_or_insert_with(|| {
+                let state = gpui_base::TransitionState::default();
+                if let Some(previous) = self.target {
+                    state.sample(previous, policy.clone(), window, cx);
+                }
+                state
+            });
+            self.target = Some(target);
+            let sample = state.sample(target, policy, window, cx);
+            self.running = matches!(
+                sample.status,
+                gpui_base::MotionStatus::Running | gpui_base::MotionStatus::Delayed
+            );
+            return sample.value;
+        }
+        let state = self
+            .state
+            .get_or_insert_with(gpui_base::TransitionState::default);
+        self.target = Some(target);
+        let sample = state.sample(target, opacity_policy(), window, cx);
+        self.running = matches!(
+            sample.status,
+            gpui_base::MotionStatus::Running | gpui_base::MotionStatus::Delayed
+        );
+        sample.value
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 struct SyncInputs {
     inputs: ButtonTransitionInputs,
     reduced: bool,
-    spatial: motion::MotionCurve,
-    effects: motion::MotionCurve,
+    scheme: motion::MotionScheme,
 }
 impl ButtonTransitionPlayback {
     pub(super) fn record_inputs(&self, inputs: ButtonTransitionInputs, cx: &App) {
-        self.last_sync.set(Some(Self::observed(inputs, cx)));
+        self.inner.borrow_mut().last_sync = Some(Self::observed(inputs, cx));
     }
 
     fn observed(inputs: ButtonTransitionInputs, cx: &App) -> SyncInputs {
         SyncInputs {
             inputs,
             reduced: cx.reduce_motion(),
-            spatial: motion::curve(MotionToken::FastSpatial),
-            effects: motion::curve(MotionToken::DefaultEffects),
+            scheme: motion::current_scheme(),
         }
     }
     /// Sample actual inputs while drawing; a channel that starts running
@@ -72,25 +128,30 @@ impl ButtonTransitionPlayback {
     /// unused handles does not create an animation.
     pub fn sync(&self, inputs: ButtonTransitionInputs, window: &mut Window, cx: &mut App) {
         let observed = Self::observed(inputs, cx);
+        let mut inner = self.inner.borrow_mut();
         // Repeated owner renders must not reset the visible button's transient
         // targets to rest or allocate new color expressions every frame.
-        if self.last_sync.get() == Some(observed) {
+        if inner.last_sync == Some(observed) {
             return;
         }
-        let only_preferences = self.last_sync.get().is_some_and(|old| old.inputs == inputs);
-        self.last_sync.set(Some(observed));
+        let only_preferences = inner.last_sync.is_some_and(|old| old.inputs == inputs);
+        inner.last_sync = Some(observed);
         if only_preferences {
-            self.background
+            inner
+                .background
                 .resample(MotionToken::DefaultEffects, window, cx);
-            self.foreground
+            inner
+                .foreground
                 .resample(MotionToken::DefaultEffects, window, cx);
-            self.border
+            inner
+                .border
                 .resample(MotionToken::DefaultEffects, window, cx);
-            self.radius.resample(MotionToken::FastSpatial, window, cx);
-            self.shadow
+            inner.radius.resample(MotionToken::FastSpatial, window, cx);
+            inner
+                .shadow
                 .resample(MotionToken::DefaultEffects, window, cx);
-            self.opacity
-                .sample(self.opacity_target.get(), opacity_policy(), window, cx);
+            let target = inner.opacity.target.unwrap_or(0.);
+            inner.opacity.sample(target, window, cx);
             return;
         }
         let (bg, fg, border) = toggle_color_targets(
@@ -99,20 +160,24 @@ impl ButtonTransitionPlayback {
             inputs.toggle,
             inputs.selected,
         );
-        self.background
+        inner
+            .background
             .sample(bg, MotionToken::DefaultEffects, window, cx);
-        self.foreground
+        inner
+            .foreground
             .sample(fg, MotionToken::DefaultEffects, window, cx);
-        self.border
+        inner
+            .border
             .sample(border, MotionToken::DefaultEffects, window, cx);
         let radius = if inputs.active {
             inputs.size.geometry().pressed
         } else {
             resting_radius(inputs.size, inputs.shape, inputs.toggle && inputs.selected)
         };
-        self.radius
+        inner
+            .radius
             .sample(radius, MotionToken::FastSpatial, window, cx);
-        self.shadow.sample(
+        inner.shadow.sample(
             shadow::ShadowPair::level(shadow_level(
                 inputs.variant,
                 inputs.disabled,
@@ -132,15 +197,20 @@ impl ButtonTransitionPlayback {
             false,
             false,
         );
-        self.opacity_target.set(opacity);
-        self.opacity.sample(opacity, opacity_policy(), window, cx);
+        inner.opacity.sample(opacity, window, cx);
     }
 }
 
+thread_local! {
+    static OPACITY_POLICY: gpui_base::Transition = gpui_base::Transition::new(
+        std::time::Duration::from_millis(100),
+    )
+    .reduced_motion(gpui_base::ReducedMotion::Continue)
+    .easing(gpui_base::Easing::cubic_bezier(0.2, 0., 0., 1.).expect("valid Material easing"));
+}
+
 pub(super) fn opacity_policy() -> gpui_base::Transition {
-    gpui_base::Transition::new(std::time::Duration::from_millis(100))
-        .reduced_motion(gpui_base::ReducedMotion::Continue)
-        .easing(gpui_base::Easing::cubic_bezier(0.2, 0., 0., 1.).expect("valid Material easing"))
+    OPACITY_POLICY.with(Clone::clone)
 }
 pub(super) fn state_opacity(
     controlled_active: bool,
@@ -185,29 +255,10 @@ pub(super) fn shadow_level(
         0
     }
 }
-pub(super) fn token_sample<T: gpui_base::Interpolate + PartialEq + 'static>(
-    state: &motion::TokenTransitionState<T>,
-    target: T,
-    token: MotionToken,
-    window: &mut Window,
-    cx: &mut App,
-) -> T {
-    state.follow(target, token, window, cx)
-}
-pub(super) fn opacity_sample(
-    playback: &ButtonTransitionPlayback,
-    target: f32,
-    policy: gpui_base::Transition,
-    window: &mut Window,
-    cx: &mut App,
-) -> f32 {
-    playback.opacity_target.set(target);
-    playback.opacity.sample(target, policy, window, cx).value
-}
 
 #[cfg(test)]
 mod tests {
-    use super::{ButtonTransitionInputs, ButtonTransitionPlayback, opacity_policy, shadow};
+    use super::{ButtonTransitionInputs, ButtonTransitionPlayback, shadow};
     use crate::motion::{self, MotionToken};
     use gpui::{App, Context, Empty, IntoElement, Render, TestAppContext, Window};
 
@@ -238,34 +289,37 @@ mod tests {
                 // Simulate the last targets produced by live transient presentation,
                 // without putting pointer/focus flags into the persistent handle.
                 let pressed = inputs.size.geometry().pressed;
-                playback
-                    .radius
-                    .sample(pressed, MotionToken::FastSpatial, window, cx);
-                playback.shadow.sample(
-                    shadow::ShadowPair::level(1),
-                    MotionToken::DefaultEffects,
-                    window,
-                    cx,
-                );
-                playback.opacity_target.set(crate::tokens::state::HOVER);
-                playback
-                    .opacity
-                    .sample(crate::tokens::state::HOVER, opacity_policy(), window, cx);
+                {
+                    let mut inner = playback.inner.borrow_mut();
+                    inner
+                        .radius
+                        .sample(pressed, MotionToken::FastSpatial, window, cx);
+                    inner.shadow.sample(
+                        shadow::ShadowPair::level(1),
+                        MotionToken::DefaultEffects,
+                        window,
+                        cx,
+                    );
+                    inner
+                        .opacity
+                        .sample(crate::tokens::state::HOVER, window, cx);
+                }
                 cx.set_reduce_motion(true);
                 motion::set_motion_scheme(motion::MotionScheme::Standard);
                 playback.sync(inputs, window, cx);
+                let mut inner = playback.inner.borrow_mut();
                 assert_eq!(
-                    playback
+                    inner
                         .radius
                         .resample(MotionToken::FastSpatial, window, cx)
                         .unwrap()
                         .value,
                     pressed
                 );
-                assert_eq!(playback.opacity_target.get(), crate::tokens::state::HOVER);
+                assert_eq!(inner.opacity.target(), crate::tokens::state::HOVER);
                 // Same target remains a continuation, not a rest-target reversal.
                 assert_eq!(
-                    playback
+                    inner
                         .radius
                         .resample(MotionToken::FastSpatial, window, cx)
                         .unwrap()
