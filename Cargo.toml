@@ -4,7 +4,7 @@ members = ["crates/color", "crates/material", "crates/gallery", "crates/gallery-
 exclude = ["vendor/gpui-kit", "vendor/gpui-pre", "vendor/gpui-pre-web", "vendor/gpui-pre-apple", "vendor/gpui-fast", "vendor/gpui-fast-apple"]
 
 [workspace.package]
-version = "0.5.1"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.100"
 repository = "https://github.com/mizorewww/gpui-kit-material"
@@ -18,7 +18,7 @@ gpui-kit-material-color = { path = "crates/color", version = "0.1.1", default-fe
 gpui-kit = "0.13.0"
 # Base supplies presentation capabilities not exposed by Component; Kit selects
 # its engine backend along with the facade's public types.
-gpui-base = "0.12.0"
+gpui-base = "0.13.0"
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -42,7 +42,7 @@ lto = "fat"
 codegen-units = 1
 
 [patch.crates-io]
-# Kit 0.12.0's source with a manifest that keeps WASM single-threaded by default
+# Kit 0.13.0's source with a manifest that keeps WASM single-threaded by default
 # (vendor/gpui-kit/SOURCE.md); Symbols' `gpui-kit` is this one too.
 gpui-kit = { path = "vendor/gpui-kit" }
 # The engine's remaining local patches, for this workspace (docs/ARCHITECTURE.md).

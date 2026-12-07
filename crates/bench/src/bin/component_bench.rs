@@ -649,7 +649,7 @@ mod bench {
                 let renders = Rc::new(Cell::new(0));
                 let row_builds = Rc::new(Cell::new(0));
                 let (content, rows) = (options.content, options.rows);
-                let (window, view) = gpui_kit::open_window(
+                let opened = gpui_kit::open_window(
                     WindowOptions {
                         // The bench runs unfocused on a shared desktop; it must
                         // not be throttled like an inactive window.
@@ -678,8 +678,11 @@ mod bench {
                             })
                         }
                     },
-                )
-                .expect("open window");
+                );
+                // Kit opens the window on a later turn of the loop.
+                cx.spawn(async move |cx| {
+                let (window, view) = opened.await.expect("open window");
+                cx.update(move |cx| {
                 cx.activate(true);
                 let name = options.content_name.clone();
                 let out = options.out.clone();
@@ -769,6 +772,9 @@ mod bench {
                         window.on_next_frame(move |window, cx| step(run, done, window, cx));
                     })
                     .ok();
+                });
+                })
+                .detach();
             });
     }
 }

@@ -1,11 +1,11 @@
 # gpui-fast source
 
-`gpui-fast` 0.1.20 as published on crates.io, with the local changes below, recorded by
-`scripts/vendor-gpui-fast.py --published 0.1.20`. `SOURCE.json` records the archive's
+`gpui-fast` 0.1.22 as published on crates.io, with the local changes below, recorded by
+`scripts/vendor-gpui-fast.py --published 0.1.22`. `SOURCE.json` records the archive's
 SHA-256, every upstream file hash and the original and patched hash of each changed
 file. The package-level `Cargo.lock` is not vendored. The other gpui-fast crates
 (`-macos`, `-linux`, `-windows`, `-wgpu`, `-web`, `-platform`, `-macros`) come from
-crates.io 0.1.20 unchanged.
+crates.io 0.1.22 unchanged.
 
 Released in 0.1.15 and no longer patched here: a `measure_all` list measured over later
 frames after a width change (#129, upstream's `src/fast/list_measure.rs`).
@@ -19,9 +19,12 @@ left (#114), `em` metrics through fallback shaping (#115), lazy tab-stop index
 Released in 0.1.19 and no longer patched here: `src/profiler.rs` and
 `src/profiler/journal.rs` use `try_update` in place of the deprecated `fetch_update`.
 
+Released in 0.1.22 and no longer patched here: `src/style.rs`'s tests use `#[test]`
+instead of the unpublished `#[perf]`.
+
 No API is added or changed.
 
-Test harness: `src/style.rs` (`#[perf]` to `#[test]`), `src/svg_renderer.rs` and
+Test harness: `src/svg_renderer.rs` and
 `tests/fonts/` (fonts the package omits), `examples/image/` (a fixture a
 `src/platform.rs` test reads), and `src/profiler/hang.rs`'s
 `slow_views_are_journaled_with_their_own_time`, which takes the draw that contains the
@@ -30,6 +33,8 @@ slow views rather than the last one: a later frame can replay them without the w
 Behavior, not yet released upstream: `src/text_system/line_layout.rs`,
 `src/text_system/line_wrapper.rs` hang a space that overflows after content
 instead of starting the next wrapped row with it (`vendor/gpui-pre/hanging-space-patch.md`; zed-industries/zed#66644).
+Since 0.1.22 the multi-line truncation that replicates the wrapping walks graphemes, so
+its hanging-space check tests for a `" "` grapheme.
 `src/fast/layers/wheel_latch.rs` (new), `src/elements/div.rs`, `src/elements/list.rs`,
 `src/fast/layers/input.rs`, `src/fast/layers/mod.rs`: nested scroll containers. Every
 container under the pointer moved by the same wheel, so a list inside a scrolling page

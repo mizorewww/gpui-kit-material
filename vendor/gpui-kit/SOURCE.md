@@ -2,8 +2,8 @@
 
 Source repository: <https://github.com/longbridge/gpui-kit>
 
-Source release: `gpui-kit` 0.12.0, tag `v0.12.0`,
-revision `7fa360ad951364126c9d76b4842e2765b054c19f`
+Source release: `gpui-kit` 0.13.0, tag `v0.13.0`,
+revision `24bbe05a8345e463355792e6d070f2269aec2e7a`
 
 The complete `crates/kit` directory is copied without implementation changes.
 `Cargo.toml.orig` preserves the original manifest. `SOURCE.json` records SHA-256
@@ -13,8 +13,8 @@ licenses, and the generated local manifest. `LICENSE-APACHE` and
 
 The local `Cargo.toml` expands the source workspace's edition, Clippy lints and
 dependency declarations. Source workspace siblings (`gpui-base`,
-`gpui-component`, `gpui-kit-assets`) are the same 0.12.0 release on crates.io, as in
-the published `gpui-kit` 0.12.0. Moving to another release means refreshing the
+`gpui-component`, `gpui-kit-assets`) are the same 0.13.0 release on crates.io, as in
+the published `gpui-kit` 0.13.0. Moving to another release means refreshing the
 facade copy and this tag together.
 
 The behavioral manifest changes are limited to platform feature selection:

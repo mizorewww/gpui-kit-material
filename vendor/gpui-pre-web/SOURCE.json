@@ -1,31 +1,31 @@
 {
   "package": "gpui-pre-web",
-  "version": "0.3.15",
+  "version": "0.3.16",
   "source": "crates.io published archive",
-  "archive_url": "https://static.crates.io/crates/gpui-pre-web/gpui-pre-web-0.3.15.crate",
+  "archive_url": "https://static.crates.io/crates/gpui-pre-web/gpui-pre-web-0.3.16.crate",
   "license": "Apache-2.0 (LICENSE-APACHE retained)",
-  "archive_sha256": "783412df5ac80b51280852095362bd50fb02147e97090d319d6f9e347f56c2c7",
+  "archive_sha256": "54504e145c5f29384818917dadec97e12882b78754f8b965026d6b81045a3111",
   "upstream_files": {
-    "Cargo.lock": "c9e497840a5e4aebde959791d3f3e316584674f19c659b4ccfdfa8e6628d0e25",
-    "Cargo.toml": "437c7015064f95dcca9309d3395d5d193d098648d90cbbc79ae890906c16fe04",
-    "Cargo.toml.orig": "9d46ce23409ce7dca8ddb33b2b4488d79d033d2d55da135f0c5f393917b70406",
+    "Cargo.lock": "2fb54d4c48c4bb8f34993748717adc0eff4c8356d5170ef48b1eb89218f016c8",
+    "Cargo.toml": "fded6a40548818f12b3ca2ee6c89fde78025894844d1e53e1ff64fd8608b64ae",
+    "Cargo.toml.orig": "f5097a72896362ab592af9ad4d4eb7407fafc39ee4a6217171c9a0877f26d15a",
     "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
     "src/canvas_fallback.rs": "f23fef0d3b68fabe50dea4e32a63fa5b0bc0506f4e9e7e04ece8b563e05e20c4",
     "src/canvas_text.rs": "da73053a7f087e78aefb873f23502189224e8572fc0de49d52689f049f0cbfb3",
     "src/dispatcher.rs": "a39e66001519eecfca060b1ef721113cac34ad5c07bbecbe46cbb6da97998278",
     "src/display.rs": "4ca631603993dba5125088911193d380908b4f5ac7cc89b21ef4c9136b9ad433",
-    "src/events.rs": "bec6cbd102a73498d01781a56b5a273a02351feb47bfc44ac1cdbb099e608aef",
-    "src/glyph_cache.rs": "d9beafc7c2a8029171151249a4ecd13bf7419d1a22809abbf86d3e823b665793",
+    "src/events.rs": "0eb36400262ad614d7cd89523b7db3c75c078fa5d5c7b2bb1afeb51046aed2dc",
+    "src/glyph_cache.rs": "5cf7bc39c1134c9f723d86e3555c8f42b522d4253a9c9cf8b9296c88a899a521",
     "src/gpui_web.rs": "51360d028a5f0e495557732e7e257ccfd5de960a17a9a57487aeaa8562b10979",
     "src/http_client.rs": "5d9e1594c1843b635acf9ae06f06fd4c17c1a08c6aea21193d6bc37cb1a28c2b",
     "src/ime_mirror.rs": "4061ebd319b5928c2a25f659c4f1db9adb193d5873bbbfeba36468ca2706895d",
     "src/keyboard.rs": "f13f68ea0aed387146d2ff95892bdd4f14b2e0a46231a2b06ea6c7e674e11a5d",
     "src/logging.rs": "2d464ead162a6eb83b8d22b435c83a557a8ad7c6776966ff92f3e2a82fdae1fb",
     "src/platform.rs": "b273d4b58c61902deb41c9e4193450a95627d1746bdb28d4e2f78403ad4a5a02",
-    "src/run_replacements.rs": "c00a0f957f156b3744a90d3687f773de0a0e259c6c8beb1c86bd3f17614c3f43",
-    "src/text_system.rs": "50d2d9da4a628d4363264dee69ae7eb271655007ccd5ef1bfbdb88954315808f",
+    "src/run_replacements.rs": "d09695df1572e4935bcc8d094a860849b06d2a640bb65a6b958ee6d7de8b13c9",
+    "src/text_system.rs": "b2686265a29de1a5806141e5c0744021b8c547a41a4ca63f3e1f026574cb65ef",
     "src/viewport.rs": "2aa1dacf154500cbb973ba1d7b99a533dbbdbf88a301400d14d7e67df5dd87d8",
-    "src/window.rs": "a6fff7fec2774c6cfcc56d6f8d2e99456e05f829d95e4905e1bfcaea2e1214de"
+    "src/window.rs": "d15a54558dd266c9386df5e40bd8a9d2e6bb4c469f6ee6ef9ac33c1e5b9d41f7"
   },
   "local_patches": [
     "src/events.rs",
@@ -35,8 +35,8 @@
   ],
   "modified_files": {
     "src/events.rs": {
-      "upstream_sha256": "bec6cbd102a73498d01781a56b5a273a02351feb47bfc44ac1cdbb099e608aef",
-      "local_sha256": "f207e8919787514801f036cd4d6af38a0b5b152c72204801a01b0b2c9799ede9",
+      "upstream_sha256": "0eb36400262ad614d7cd89523b7db3c75c078fa5d5c7b2bb1afeb51046aed2dc",
+      "local_sha256": "b7742ecb9c003f538dfdf1f4a632220971d0e60561c63380df50c6355809c7fb",
       "reason": "The IME owns a key while composing or reported as keyCode 229, before GPUI sees it, so the Enter committing a candidate is no PressEnter. An IME edit's prefix and suffix do not split a surrogate pair. A composition's start asks the focused input for its caret and moves the hidden input there, where the browser opens its IME panel. A consumer needs these (identical in both web crates)."
     },
     "src/ime_mirror.rs": {
@@ -45,20 +45,21 @@
       "reason": "Moves the hidden input to the caret, for compositionstart (events.rs) and update_ime_position, so a browser IME panel opens there, without its taking clicks there or insetting its text. A consumer needs it (identical in both web crates)."
     },
     "src/window.rs": {
-      "upstream_sha256": "a6fff7fec2774c6cfcc56d6f8d2e99456e05f829d95e4905e1bfcaea2e1214de",
-      "local_sha256": "e41dbbeb675ab4abc4d318ff0ae1df15704a10c9a1506f058739f909bc1c5164",
+      "upstream_sha256": "d15a54558dd266c9386df5e40bd8a9d2e6bb4c469f6ee6ef9ac33c1e5b9d41f7",
+      "local_sha256": "2e6be56e4481d3ca8c194f763db59f9f3c2c632c5840e1695aaf3724cec25d9a",
       "reason": "update_ime_position moves the IME mirror to the caret, where a browser opens its candidate window (MATERIAL-PATCHES.md)."
     }
   },
   "added_files": {
     "src/ime_edit.rs": {
-      "local_sha256": "365e77d541e4f1603c1ff075eee3b3efc3195f6c5d46b3d492c4c58fe7d65170",
-      "reason": "The IME's key and edit rules as plain functions for events.rs, which crates/material/tests/ime_edit.rs runs natively (identical in both web crates)."
+      "sha256": "365e77d541e4f1603c1ff075eee3b3efc3195f6c5d46b3d492c4c58fe7d65170",
+      "reason": "The IME's key and edit rules as plain functions for events.rs, which crates/material/tests/ime_edit.rs runs natively (identical in both web crates).",
+      "local_sha256": "365e77d541e4f1603c1ff075eee3b3efc3195f6c5d46b3d492c4c58fe7d65170"
     }
   },
   "removed_files": {
     "Cargo.lock": {
-      "upstream_sha256": "c9e497840a5e4aebde959791d3f3e316584674f19c659b4ccfdfa8e6628d0e25",
+      "upstream_sha256": "2fb54d4c48c4bb8f34993748717adc0eff4c8356d5170ef48b1eb89218f016c8",
       "reason": "Package-level lockfile not retained; the workspace Cargo.lock owns resolution."
     }
   },

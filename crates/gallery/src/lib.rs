@@ -1066,7 +1066,7 @@ pub fn run(application: gpui::Application, initialize: impl FnOnce(&mut App) + '
         {
             std::thread::sleep(std::time::Duration::from_millis(delay));
         }
-        let (_window, _content) = gpui_kit::open_window(window_options, cx, move |window, cx| {
+        let opened = gpui_kit::open_window(window_options, cx, move |window, cx| {
             startup_mark("platform_window");
             let gallery = cx.new(|cx| Gallery::new(window, cx));
             startup_mark("gallery_new");
@@ -1090,27 +1090,36 @@ pub fn run(application: gpui::Application, initialize: impl FnOnce(&mut App) + '
                 top_bar,
                 caption,
             })
+        });
+        // Kit opens the window on a later turn of the loop; the instrumentation that
+        // needs the window installs once it is open.
+        cx.spawn(async move |cx| -> gpui::Result<()> {
+            #[allow(unused_variables)]
+            let (window, content) = opened.await?;
+            // Only the instrumentation features below use the window and context.
+            let _ = &cx;
+            startup_mark("open_window_returned");
+            #[cfg(all(not(target_family = "wasm"), feature = "instruction-bench"))]
+            if let Some(options) = instruction_bench {
+                cx.update(|cx| {
+                    window.update(cx, |_, window, cx| {
+                        let gallery = content.read(cx).gallery.clone();
+                        instr_bench::install(options, gallery, window, cx);
+                    })
+                })?;
+            }
+            #[cfg(all(not(target_family = "wasm"), feature = "frame-profiler"))]
+            if let Some(interactions) = interactions {
+                cx.update(|cx| {
+                    window.update(cx, |_, window, cx| {
+                        let gallery = content.read(cx).gallery.clone();
+                        interactions.install(gallery, window, cx);
+                    })
+                })?;
+            }
+            Ok(())
         })
-        .unwrap();
-        startup_mark("open_window_returned");
-        #[cfg(all(not(target_family = "wasm"), feature = "instruction-bench"))]
-        if let Some(options) = instruction_bench {
-            _window
-                .update(cx, |_, window, cx| {
-                    let gallery = _content.read(cx).gallery.clone();
-                    instr_bench::install(options, gallery, window, cx);
-                })
-                .unwrap();
-        }
-        #[cfg(all(not(target_family = "wasm"), feature = "frame-profiler"))]
-        if let Some(interactions) = interactions {
-            _window
-                .update(cx, |_, window, cx| {
-                    let gallery = _content.read(cx).gallery.clone();
-                    interactions.install(gallery, window, cx);
-                })
-                .unwrap();
-        }
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }
