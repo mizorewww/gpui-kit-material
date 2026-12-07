@@ -1,6 +1,6 @@
 # Width change on a `measure_all` list
 
-Source: the published Apache-2.0 `gpui-pre` 0.3.15 package (`SOURCE.json`), the
+Source: the published Apache-2.0 `gpui-pre` 0.3.16 package (`SOURCE.json`), the
 same in `vendor/gpui-fast`. File: `src/elements/list.rs`.
 
 **Why.** On a width change, upstream's `List::prepaint` drops every item's height
@@ -54,6 +54,10 @@ Tests: `test_width_change_measures_only_around_the_viewport_first`,
 `test_width_change_to_zero_with_fixed_rows`,
 `test_deferred_measurement_ends_with_unready_items`,
 `test_wheel_during_deferred_measurement`, in both engines.
+
+0.3.16 dropped the rendered and unrendered counts from `ListItemSummary`; the patch
+keeps an `unrendered_count` there, which the deferred pass seeks to find the items
+still unmeasured.
 
 Behavior only; no API is added. Consumers need this patch for long `TextView`s to
 resize smoothly: `docs/ARCHITECTURE.md`, Consumer patch set. Offered upstream as

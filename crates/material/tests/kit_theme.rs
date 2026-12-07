@@ -11,6 +11,20 @@ use gpui_kit_material::{
 };
 use std::{cell::RefCell, rc::Rc};
 
+/// The output of a task the test has already run to completion, as Kit's own tests
+/// resolve `open_window`: the window opens on a later turn of the loop.
+fn ready<T: 'static>(task: gpui_kit::Task<T>) -> T {
+    use std::future::Future as _;
+    let mut task = std::pin::pin!(task);
+    match task
+        .as_mut()
+        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("the task has not finished; run the executor first"),
+    }
+}
+
 struct Snapshot {
     rem: Pixels,
     font: SharedString,
@@ -40,17 +54,17 @@ impl Render for Content {
 fn kit_root_and_material_content_share_initial_and_preframe_theme(cx: &mut TestAppContext) {
     let frames = Rc::new(RefCell::new(Vec::new()));
     let initial = Scheme::from_palette(PaletteId::Ink);
-    let (window, _) = cx.update(|cx| {
+    let opened = cx.update(|cx| {
         gpui_kit::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        let frames = frames.clone();
+        gpui_kit::open_window(WindowOptions::default(), cx, move |_, cx| {
             // Matches gallery startup after capture overrides and before Root creation.
             assert!(theme::init_component_theme(initial, 1.5, cx));
-            cx.new(|_| Content {
-                frames: frames.clone(),
-            })
+            cx.new(|_| Content { frames })
         })
-        .unwrap()
     });
+    cx.run_until_parked();
+    let (window, _) = ready(opened).unwrap();
     assert!(window.downcast::<gpui_kit::base::Root>().is_some());
     cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
         .unwrap();
@@ -115,19 +129,18 @@ impl Render for CachedMaterialContent {
 fn cached_material_child_receives_projected_theme_before_synchronous_draw(cx: &mut TestAppContext) {
     let paints = Rc::new(RefCell::new(Vec::new()));
     let initial = Scheme::from_palette(PaletteId::Paper);
-    let (window, _) = cx.update(|cx| {
+    let opened = cx.update(|cx| {
         gpui_kit::init(cx);
         cx.set_reduce_motion(true);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        let paints = paints.clone();
+        gpui_kit::open_window(WindowOptions::default(), cx, move |_, cx| {
             theme::init_component_theme(initial, 1., cx);
-            let child = cx.new(|_| MaterialOnlyChild {
-                paints: paints.clone(),
-            });
+            let child = cx.new(|_| MaterialOnlyChild { paints });
             cx.new(|_| CachedMaterialContent { child })
         })
-        .unwrap()
     });
     cx.run_until_parked();
+    let (window, _) = ready(opened).unwrap();
     cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
         .unwrap();
     let count = paints.borrow().len();

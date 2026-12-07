@@ -10,6 +10,20 @@ use gpui_kit::component::button::Button;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit_material::prelude::*;
 
+/// The output of a task the test has already run to completion, as Kit's own tests
+/// resolve `open_window`: the window opens on a later turn of the loop.
+fn ready<T: 'static>(task: gpui_kit::Task<T>) -> T {
+    use std::future::Future as _;
+    let mut task = std::pin::pin!(task);
+    match task
+        .as_mut()
+        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("the task has not finished; run the executor first"),
+    }
+}
+
 struct SharedFocus {
     focus: FocusHandle,
 }
@@ -34,16 +48,17 @@ impl Render for SharedFocus {
 /// still open in gpui-pre. When gpui-pre fixes it, its branch flips too.
 #[gpui::test]
 fn reverse_tab_on_a_shared_focus_handle_follows_the_backend(cx: &mut TestAppContext) {
-    let (handle, focus) = cx.update(|cx| {
+    let opened = cx.update(|cx| {
         gpui_kit::init(cx);
-        let (handle, view) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| SharedFocus {
                 focus: cx.focus_handle().tab_stop(true),
             })
         })
-        .expect("open minimal fixture");
-        (handle, view.read(cx).focus.clone())
     });
+    cx.run_until_parked();
+    let (handle, view) = ready(opened).expect("open minimal fixture");
+    let focus = cx.read(|cx| view.read(cx).focus.clone());
     cx.update_window(handle, |_, window, cx| {
         window.activate_window();
         window.render_frame(cx);
@@ -63,7 +78,7 @@ fn reverse_tab_on_a_shared_focus_handle_follows_the_backend(cx: &mut TestAppCont
             assert_eq!(window.find("before").focused(), Some(true));
             assert_ne!(window.focused(cx), Some(focus.clone()));
         } else {
-            // gpui-pre 0.3.15 still traps reverse Tab on the shared handle.
+            // gpui-pre 0.3.16 still traps reverse Tab on the shared handle.
             assert_eq!(window.find("before").focused(), Some(false));
             assert_eq!(window.focused(cx), Some(focus.clone()));
         }
@@ -100,10 +115,10 @@ impl Render for Roving {
 /// stale stop behind.
 #[gpui::test]
 fn roving_tabs_never_trap_either_direction(cx: &mut TestAppContext) {
-    let (handle, edges) = cx.update(|cx| {
+    let opened = cx.update(|cx| {
         gpui_kit::init(cx);
         gpui_kit_material::init(cx);
-        let (handle, view) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| Roving {
                 edges: [
                     cx.focus_handle().tab_stop(true),
@@ -112,9 +127,10 @@ fn roving_tabs_never_trap_either_direction(cx: &mut TestAppContext) {
                 tab: "t0".into(),
             })
         })
-        .expect("open fixture");
-        (handle, view.read(cx).edges.clone())
     });
+    cx.run_until_parked();
+    let (handle, view) = ready(opened).expect("open fixture");
+    let edges = cx.read(|cx| view.read(cx).edges.clone());
     cx.update_window(handle, |_, window, cx| {
         window.activate_window();
         window.render_frame(cx);
