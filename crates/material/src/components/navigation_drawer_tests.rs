@@ -112,17 +112,10 @@ fn harness(cx: &mut TestAppContext, modal: bool) -> (Entity<Harness>, &mut Visua
     })
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 
 fn settle(cx: &mut VisualTestContext) {
-    draw(cx);
-    cx.executor().advance_clock(Duration::from_secs(2));
-    draw(cx);
+    crate::components::test_util::settle(cx);
     draw(cx);
 }
 

@@ -1567,12 +1567,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|w, cx| {
-            w.refresh();
-            w.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn keyboard_steps_the_value_and_emits_changes(cx: &mut TestAppContext) {

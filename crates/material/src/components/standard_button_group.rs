@@ -385,12 +385,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn pressing_widens_an_item_and_release_restores_it(cx: &mut TestAppContext) {
@@ -480,10 +475,7 @@ mod layout_tests {
 
     fn draw(cx: &mut VisualTestContext) {
         for _ in 0..3 {
-            cx.update(|window, cx| {
-                window.refresh();
-                window.draw(cx).clear(cx);
-            });
+            crate::components::test_util::draw(cx);
         }
     }
 

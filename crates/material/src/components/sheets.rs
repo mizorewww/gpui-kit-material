@@ -1313,13 +1313,7 @@ mod tests {
     use core::prelude::v1::test;
     use gpui::{Context, TestAppContext, VisualTestContext};
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-        cx.run_until_parked();
-    }
+    use crate::components::test_util::draw_parked as draw;
 
     #[gpui::test]
     fn the_back_affordance_is_the_kits_narrow_icon_button(cx: &mut TestAppContext) {

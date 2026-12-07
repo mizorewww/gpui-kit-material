@@ -347,14 +347,7 @@ mod menu_tests {
     }
 
     fn settle(cx: &mut VisualTestContext) {
-        for _ in 0..3 {
-            cx.executor()
-                .advance_clock(std::time::Duration::from_millis(600));
-            cx.update(|window, cx| {
-                window.refresh();
-                window.draw(cx).clear(cx);
-            });
-        }
+        crate::components::test_util::settle_steps(cx, 3, std::time::Duration::from_millis(600));
     }
 
     fn setup(cx: &mut TestAppContext) -> (Entity<Harness>, &mut VisualTestContext) {

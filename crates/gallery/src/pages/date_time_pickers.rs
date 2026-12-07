@@ -35,7 +35,7 @@ fn date(y: i16, m: i8, d: i8) -> Date {
 }
 
 /// English date picker strings.
-fn date_labels(range: bool) -> DatePickerLabels {
+pub(crate) fn date_labels(range: bool) -> DatePickerLabels {
     let s = SharedString::new_static;
     let headline = |d: Date| -> SharedString {
         format!(
@@ -118,7 +118,7 @@ fn date_labels(range: bool) -> DatePickerLabels {
 }
 
 /// English time picker strings.
-fn time_labels() -> TimePickerLabels {
+pub(crate) fn time_labels() -> TimePickerLabels {
     let s = SharedString::new_static;
     TimePickerLabels {
         select_title: s("Select time"),

@@ -608,12 +608,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn space_and_clicks_cycle_through_the_tri_state(cx: &mut TestAppContext) {

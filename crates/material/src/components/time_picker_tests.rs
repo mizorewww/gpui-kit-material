@@ -99,12 +99,7 @@ impl Render for Harness {
     }
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 
 #[gpui::test]
 fn the_dial_steps_and_the_period_toggles(cx: &mut TestAppContext) {

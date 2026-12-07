@@ -766,19 +766,10 @@ impl Render for PopupHarness {
     }
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 
 fn settle(cx: &mut VisualTestContext) {
-    for _ in 0..3 {
-        cx.executor()
-            .advance_clock(std::time::Duration::from_millis(600));
-        draw(cx);
-    }
+    crate::components::test_util::settle_steps(cx, 3, std::time::Duration::from_millis(600));
 }
 
 fn setup(cx: &mut TestAppContext) -> (Entity<PopupHarness>, &mut VisualTestContext) {

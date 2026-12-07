@@ -727,13 +727,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-        cx.run_until_parked();
-    }
+    use crate::components::test_util::draw_parked as draw;
 
     fn tooltip_shown(cx: &mut VisualTestContext) -> bool {
         cx.debug_bounds("tooltip-popup").is_some()

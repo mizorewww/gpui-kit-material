@@ -172,12 +172,7 @@ impl Render for Harness {
     }
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 
 fn setup(
     cx: &mut TestAppContext,

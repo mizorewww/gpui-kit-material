@@ -720,12 +720,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn a_radio_group_roves_with_arrow_keys(cx: &mut TestAppContext) {

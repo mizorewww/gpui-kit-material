@@ -421,7 +421,7 @@ mod tests {
     use super::*;
     use crate::components::focus::test_rings;
     use core::prelude::v1::test;
-    use gpui::{Context, Modifiers, TestAppContext, VisualTestContext};
+    use gpui::{Context, Modifiers, TestAppContext};
 
     #[test]
     fn tints_paint_their_own_families_in_a_source_palette() {
@@ -474,12 +474,7 @@ mod tests {
         }
     }
 
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
 
     #[gpui::test]
     fn a_choice_group_is_a_radio_group_with_arrow_keys(cx: &mut TestAppContext) {

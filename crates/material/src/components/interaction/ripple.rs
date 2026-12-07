@@ -721,12 +721,7 @@ mod tests {
             div().p(px(20.)).child(ripple)
         }
     }
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-    }
+    use crate::components::test_util::draw;
     #[gpui::test]
     fn pointer_waves_expand_fade_overlap_and_leave_activation_to_base(cx: &mut TestAppContext) {
         cx.update(gpui_base::init);

@@ -313,6 +313,10 @@ pub use toolbar::{
 #[cfg(feature = "feedback")]
 pub use tooltip::{MaterialTooltip, PLAIN_TOOLTIP_MAX_WIDTH, RICH_TOOLTIP_WIDTH};
 
+#[cfg(all(test, not(target_family = "wasm")))]
+#[allow(dead_code)]
+pub(crate) mod test_util;
+
 pub(crate) fn init(cx: &mut gpui::App) {
     roving::init(cx);
     #[cfg(feature = "menus")]

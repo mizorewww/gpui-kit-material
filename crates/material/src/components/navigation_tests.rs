@@ -162,12 +162,7 @@ fn harness(cx: &mut TestAppContext, rail: bool) -> (Entity<BarHarness>, &mut Vis
     })
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::{draw, settle};
 
 /// Enter or Space as a full press: GPUI clicks the focused element on the
 /// key's release.
@@ -181,12 +176,6 @@ fn activate(cx: &mut VisualTestContext, key: &str) {
         prefer_character_input: false,
     });
     cx.simulate_event(gpui::KeyUpEvent { keystroke });
-    draw(cx);
-}
-
-fn settle(cx: &mut VisualTestContext) {
-    draw(cx);
-    cx.executor().advance_clock(Duration::from_secs(2));
     draw(cx);
 }
 

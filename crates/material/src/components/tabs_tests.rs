@@ -106,12 +106,7 @@ fn harness(
     })
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 
 /// Enter or Space as a full press: GPUI clicks the focused element on the
 /// key's release.
@@ -130,9 +125,7 @@ fn activate(cx: &mut VisualTestContext, key: &str) {
 
 fn settle(cx: &mut VisualTestContext) {
     draw(cx);
-    draw(cx);
-    cx.executor().advance_clock(Duration::from_secs(2));
-    draw(cx);
+    crate::components::test_util::settle(cx);
 }
 
 fn indicator() -> (f32, f32) {

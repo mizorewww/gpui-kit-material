@@ -7,7 +7,6 @@
 //! configuration change rebuilds the picker state.
 use super::super::shell::{fit_preview, preview_area};
 use super::prelude::*;
-use std::rc::Rc;
 
 pub static PLAYGROUND: Playground = Playground {
     scenarios: &[
@@ -143,21 +142,10 @@ fn format_time(time: Time, seconds: bool) -> SharedString {
 
 /// English time picker strings with `title` for both modes.
 fn labels(title: SharedString) -> TimePickerLabels {
-    let s = SharedString::new_static;
     TimePickerLabels {
         select_title: title.clone(),
         enter_title: title,
-        hour: s("Hour"),
-        minute: s("Minute"),
-        am: s("AM"),
-        pm: s("PM"),
-        confirm: s("OK"),
-        cancel: s("Cancel"),
-        switch_to_input: s("Switch to text input"),
-        switch_to_dial: s("Switch to clock"),
-        number: Rc::new(|n| n.to_string().into()),
-        two_digits: Rc::new(|n| format!("{n:02}").into()),
-        separator: s(":"),
+        ..crate::pages::date_time_pickers::time_labels()
     }
 }
 

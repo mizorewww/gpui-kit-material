@@ -150,18 +150,7 @@ fn harness(
     })
 }
 
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
-
-fn settle(cx: &mut VisualTestContext) {
-    draw(cx);
-    cx.executor().advance_clock(Duration::from_secs(2));
-    draw(cx);
-}
+use crate::components::test_util::{draw, settle};
 
 fn painted() -> (BarPaint, f32) {
     PAINTED.with(|painted| {

@@ -66,16 +66,9 @@ fn probe(cx: &mut Context<Probe>) -> Probe {
         effects: Rc::new(RefCell::new((0., ShadowPair::level(0)))),
     }
 }
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::{draw, settle_after};
 fn settle(cx: &mut VisualTestContext) {
-    draw(cx);
-    cx.executor().advance_clock(Duration::from_secs(1));
-    draw(cx);
+    settle_after(cx, Duration::from_secs(1));
 }
 #[gpui::test]
 fn controlled_active_matches_reference_even_while_disabled(cx: &mut TestAppContext) {

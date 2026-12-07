@@ -147,12 +147,7 @@ impl Render for ToggleHarness {
         div().flex().items_start().child(button)
     }
 }
-fn draw(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear(cx);
-    });
-}
+use crate::components::test_util::draw;
 fn key(cx: &mut VisualTestContext, name: &str) {
     let keystroke =
         cx.update(|_, cx| Keystroke::parse_with_os(name, cx.platform_info().os).unwrap());
