@@ -97,10 +97,27 @@ pub(crate) fn selection_paint(
 /// unselected, 1 selected; the spring may overshoot either end).
 fn radio_indicator(amount: f32, selected: bool, enabled: bool, active: bool) -> Div {
     let amount = if amount.is_finite() { amount } else { 0. };
-    let rest = selection_paint(false, enabled, ColorRole::PRIMARY, false);
-    let chosen = selection_paint(true, enabled, ColorRole::PRIMARY, false);
-    let from = if active { rest.ink_active } else { rest.ink };
-    let tone = blend(from, chosen.ink, amount.clamp(0., 1.));
+    let tone = if !enabled {
+        state::disabled(color(ColorRole::ON_SURFACE))
+    } else {
+        let t = amount.clamp(0., 1.);
+        if t <= 0. {
+            color(if active {
+                ColorRole::ON_SURFACE
+            } else {
+                ColorRole::ON_SURFACE_VARIANT
+            })
+        } else if t >= 1. {
+            color(ColorRole::PRIMARY)
+        } else {
+            let from = color(if active {
+                ColorRole::ON_SURFACE
+            } else {
+                ColorRole::ON_SURFACE_VARIANT
+            });
+            blend(from, color(ColorRole::PRIMARY), t)
+        }
+    };
     // The dot may overshoot, but never reaches the ring.
     let dot = (DOT * amount).clamp(0., RING - 2. * RING_STROKE - 2.);
     div()
@@ -233,14 +250,28 @@ impl MaterialRadio {
 /// Hover and press styles resolve against this group.
 const RADIO_GROUP_STYLE: &str = "material-radio";
 
+/// What a radio keeps between frames, in one entity.
+struct RadioState {
+    focus: Option<FocusHandle>,
+    dot: std::cell::RefCell<Option<motion::TokenTransitionState<f32>>>,
+}
+
 impl RenderOnce for MaterialRadio {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let focus = self.focus.clone().unwrap_or_else(|| {
-            window
-                .use_keyed_state((self.id.clone(), "focus"), cx, |_, cx| cx.focus_handle())
-                .read(cx)
-                .clone()
+        let has_external_focus = self.focus.is_some();
+        let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, cx| RadioState {
+            focus: (!has_external_focus).then(|| cx.focus_handle()),
+            dot: std::cell::RefCell::new(None),
         });
+        let focus = match self.focus {
+            Some(focus) => focus,
+            None => match state.read(cx).focus.clone() {
+                Some(focus) => focus,
+                None => state.update(cx, |state, cx| {
+                    state.focus.get_or_insert_with(|| cx.focus_handle()).clone()
+                }),
+            },
+        };
         let preview = self.preview;
         let disabled = self.disabled || preview.is_some_and(|p| p.is_disabled());
         let enabled = !disabled;
@@ -249,11 +280,18 @@ impl RenderOnce for MaterialRadio {
         let keyboard_focus = forced(InteractionPreview::Focused)
             || (live && focus.is_focused(window) && window.last_input_was_keyboard());
         let amount = if preview.is_some() {
+            state.read(cx).dot.borrow_mut().take();
             if self.selected { 1. } else { 0. }
         } else {
-            motion::selection_value(
-                (self.id.clone(), "dot"),
+            let dot = state
+                .read(cx)
+                .dot
+                .borrow_mut()
+                .get_or_insert_with(Default::default)
+                .clone();
+            dot.follow(
                 if self.selected { 1. } else { 0. },
+                motion::MotionToken::FastSpatial,
                 window,
                 cx,
             )

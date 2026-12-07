@@ -210,6 +210,13 @@ struct ChipBase {
     on_toggle: Option<ToggleHandler>,
 }
 
+/// What a chip keeps between frames, in one entity.
+struct ChipState {
+    focus: FocusHandle,
+    /// Only allocated for live filter chips without a custom leading icon.
+    check: std::cell::RefCell<Option<motion::TokenTransitionState<f32>>>,
+}
+
 impl ChipBase {
     fn new(id: ElementId, kind: ChipKind, label: SharedString) -> Self {
         Self {
@@ -231,12 +238,12 @@ impl ChipBase {
     }
 
     fn render(self, window: &mut Window, cx: &mut App) -> RingedButton {
-        let focus = window
-            .use_keyed_state((self.id.clone(), "chip-focus"), cx, |_, cx| {
-                cx.focus_handle()
-            })
-            .read(cx)
-            .clone();
+        let state =
+            window.use_keyed_state((self.id.clone(), "chip-state"), cx, |_, cx| ChipState {
+                focus: cx.focus_handle(),
+                check: std::cell::RefCell::new(None),
+            });
+        let focus = state.read(cx).focus.clone();
         let preview = self.preview;
         let disabled = self.disabled || preview.is_some_and(|p| p.is_disabled());
         let enabled = !disabled;
@@ -252,11 +259,19 @@ impl ChipBase {
         let check = if slide {
             let target = if selected { 1. } else { 0. };
             if preview.is_some() {
+                state.read(cx).check.borrow_mut().take();
                 target
             } else {
-                motion::selection_value((self.id.clone(), "check"), target, window, cx)
+                let channel = state
+                    .read(cx)
+                    .check
+                    .borrow_mut()
+                    .get_or_insert_with(Default::default)
+                    .clone();
+                channel.follow(target, motion::MotionToken::FastSpatial, window, cx)
             }
         } else {
+            state.read(cx).check.borrow_mut().take();
             0.
         };
         let check = if check.is_finite() { check.max(0.) } else { 0. };
@@ -390,7 +405,9 @@ impl ChipBase {
                     .border_1()
                     .border_color(outline)
                     .bg(base)
-                    .shadow(elevation::level(elevation))
+                    .when(elevation > 0, |button| {
+                        button.shadow(elevation::level(elevation))
+                    })
                     .text_color(paint.label)
                     .text_size(scale.font_size)
                     .line_height(scale.line_height)

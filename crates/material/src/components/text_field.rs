@@ -667,21 +667,33 @@ fn label_width(text: &SharedString, window: &Window) -> f32 {
 /// The input a field last applied a type to, and that type.
 type AppliedInputType = Option<(WeakEntity<InputState>, TextFieldInputType)>;
 
+#[derive(Default)]
+struct TextFieldMotion {
+    float: motion::TokenChannel<f32>,
+    focus: motion::TokenChannel<f32>,
+    hero_ring: Option<motion::TokenChannel<f32>>,
+    /// Cached outlined floating-label width: `(label, rem_size, scale_bits, width_dp)`.
+    label_width: Option<(SharedString, Pixels, u32, f32)>,
+}
+
+/// What a text field keeps between frames, in one entity.
+struct TextFieldState {
+    input_type: AppliedInputType,
+    motion: Rc<std::cell::RefCell<TextFieldMotion>>,
+}
+
 /// Bring a live input into line with `input_type`, once per change of input or
 /// of type. A field that stops asking for a type undoes what it applied, to the
 /// input it applied it to, and leaves alone an input it never touched: that
 /// input's caller may have masked it or given it a validator of its own.
 fn apply_input_type(
-    id: &ElementId,
+    field_state: &Entity<TextFieldState>,
     state: &Entity<InputState>,
     input_type: Option<TextFieldInputType>,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let applied = window.use_keyed_state((id.clone(), "input-type"), cx, |_, _| {
-        AppliedInputType::None
-    });
-    let current = match (applied.read(cx), input_type) {
+    let current = match (&field_state.read(cx).input_type, input_type) {
         (None, None) => return,
         (Some((input, applied)), Some(input_type))
             if input.entity_id() == state.entity_id() && *applied == input_type =>
@@ -690,8 +702,8 @@ fn apply_input_type(
         }
         (current, _) => current.clone(),
     };
-    applied.update(cx, |applied, _| {
-        *applied = input_type.map(|input_type| (state.downgrade(), input_type));
+    field_state.update(cx, |field_state, _| {
+        field_state.input_type = input_type.map(|input_type| (state.downgrade(), input_type));
     });
     match input_type {
         Some(input_type) => state.update(cx, |state, cx| {
@@ -724,9 +736,16 @@ impl RenderOnce for TextField {
                     .or_else(|| self.label.clone());
             }
         }
+        let field_state = window.use_keyed_state((id.clone(), "text-field-state"), cx, |_, _| {
+            TextFieldState {
+                input_type: AppliedInputType::None,
+                motion: Rc::new(std::cell::RefCell::new(TextFieldMotion::default())),
+            }
+        });
         if let FieldInput::Single(state) = &self.input {
-            apply_input_type(&id, state, self.input_type, window, cx);
+            apply_input_type(&field_state, state, self.input_type, window, cx);
         }
+        let motion_handle = field_state.read(cx).motion.clone();
         let (value, focus) = match &self.input {
             FieldInput::Single(state) => (read_value(state, cx), Some(focus_handle(state, cx))),
             FieldInput::Multi(state) => (read_value(state, cx), Some(focus_handle(state, cx))),
@@ -757,21 +776,40 @@ impl RenderOnce for TextField {
         let radius = self.shape.radius();
 
         // Motion: float on the fast spatial token, focus emphasis on fast effects.
-        let float_t = motion::token_value(
-            (id.clone(), "label-float"),
-            if floating { 1. } else { 0. },
-            MotionToken::FastSpatial,
-            window,
-            cx,
-        );
-        let focus_t = motion::token_value(
-            (id.clone(), "focus"),
-            if focused { 1. } else { 0. },
-            MotionToken::FastEffects,
-            window,
-            cx,
-        )
-        .clamp(0., 1.);
+        let (float_t, focus_t, hero_emphasis) = {
+            let mut m = motion_handle.borrow_mut();
+            let float_t = m.float.follow(
+                if floating { 1. } else { 0. },
+                MotionToken::FastSpatial,
+                window,
+                cx,
+            );
+            let focus_t = m
+                .focus
+                .follow(
+                    if focused { 1. } else { 0. },
+                    MotionToken::FastEffects,
+                    window,
+                    cx,
+                )
+                .clamp(0., 1.);
+            // A hero field's ring fades in with its focus, and stays while it is populated.
+            let hero_emphasis = if hero {
+                m.hero_ring
+                    .get_or_insert_with(Default::default)
+                    .follow(
+                        if focused || populated { 1. } else { 0. },
+                        MotionToken::FastEffects,
+                        window,
+                        cx,
+                    )
+                    .clamp(0., 1.)
+            } else {
+                m.hero_ring = None;
+                0.
+            };
+            (float_t, focus_t, hero_emphasis)
+        };
 
         let base = FieldState {
             focused: false,
@@ -780,43 +818,39 @@ impl RenderOnce for TextField {
             disabled,
         };
         let rest = field_paint(variant, base);
-        let active = field_paint(
-            variant,
-            FieldState {
-                focused: true,
-                ..base
-            },
-        );
-        // A hero field's ring fades in with its focus, and stays while it is populated.
-        let hero_emphasis = if hero {
-            motion::token_value(
-                (id.clone(), "hero-ring"),
-                if focused || populated { 1. } else { 0. },
-                MotionToken::FastEffects,
-                window,
-                cx,
+        let active = (focused || focus_t > 0.).then(|| {
+            field_paint(
+                variant,
+                FieldState {
+                    focused: true,
+                    ..base
+                },
             )
-            .clamp(0., 1.)
-        } else {
-            0.
+        });
+        let indicator = match active {
+            Some(active) if focus_t > 0. => blend(rest.indicator, active.indicator, focus_t),
+            _ => rest.indicator,
         };
-        let mix = |a: Rgba, b: Rgba| blend(a, b, focus_t);
-        let indicator = mix(rest.indicator, active.indicator);
         // The outline's weight steps with focus; its color crossfades.
         let outline_width = if focused {
-            active.indicator_width
+            active.expect("active paint when focused").indicator_width
         } else {
             rest.indicator_width
         };
-        let label_color = mix(rest.label, active.label);
-        let hover_paint = field_paint(
-            variant,
-            FieldState {
-                hovered: true,
-                ..base
-            },
-        );
+        let label_color = match active {
+            Some(active) if focus_t > 0. => blend(rest.label, active.label, focus_t),
+            _ => rest.label,
+        };
         let live_hover = preview.is_none() && !disabled && !focused;
+        let hover_paint = live_hover.then(|| {
+            field_paint(
+                variant,
+                FieldState {
+                    hovered: true,
+                    ..base
+                },
+            )
+        });
         // Group hover resolves to the nearest painting ancestor of this name,
         // so a static name stays scoped to this field without formatting one
         // per frame.
@@ -862,7 +896,7 @@ impl RenderOnce for TextField {
                     .inset_0()
                     .rounded_full()
                     .bg(rest.state_layer)
-                    .when(live_hover, |this| {
+                    .when_some(hover_paint, |this, hover_paint| {
                         let layer = hover_paint.state_layer;
                         this.group_hover(group.clone(), move |s| s.bg(layer))
                     }),
@@ -874,7 +908,7 @@ impl RenderOnce for TextField {
                     .inset_0()
                     .rounded_t(rem(radius))
                     .bg(rest.state_layer)
-                    .when(live_hover, |this| {
+                    .when_some(hover_paint, |this, hover_paint| {
                         let layer = hover_paint.state_layer;
                         this.group_hover(group.clone(), move |s| s.bg(layer))
                     }),
@@ -891,12 +925,12 @@ impl RenderOnce for TextField {
                         .bottom_0()
                         .h(px(rest.indicator_width))
                         .bg(rest.indicator)
-                        .when(live_hover, |this| {
+                        .when_some(hover_paint, |this, hover_paint| {
                             let ink = hover_paint.indicator;
                             this.group_hover(group.clone(), move |s| s.bg(ink))
                         }),
                 )
-                .when(focus_t > 0., |this| {
+                .when_some(active.filter(|_| focus_t > 0.), |this, active| {
                     this.child(
                         div()
                             .debug_selector(|| "text-field-focus-indicator".into())
@@ -910,12 +944,27 @@ impl RenderOnce for TextField {
                     )
                 });
         } else {
-            let label_px = self
-                .label
-                .as_ref()
-                .map(|label| label_width(label, window))
-                .unwrap_or(0.);
-            let (start, width) = if has_label {
+            let (start, width) = if has_label && float_t > 0. {
+                let label_px = self
+                    .label
+                    .as_ref()
+                    .map(|label| {
+                        let rem_size = window.rem_size();
+                        let scale_bits = window.scale_factor().to_bits();
+                        let mut m = motion_handle.borrow_mut();
+                        if let Some((cached_label, cached_rem, cached_scale, cached_px)) =
+                            &m.label_width
+                            && cached_label == label
+                            && *cached_rem == rem_size
+                            && *cached_scale == scale_bits
+                        {
+                            return *cached_px;
+                        }
+                        let width = label_width(label, window);
+                        m.label_width = Some((label.clone(), rem_size, scale_bits, width));
+                        width
+                    })
+                    .unwrap_or(0.);
                 notch(label_px, float_t)
             } else {
                 (0., 0.)
@@ -926,7 +975,7 @@ impl RenderOnce for TextField {
                 radius,
                 indicator,
                 outline_width,
-                live_hover.then_some((group.clone(), hover_paint.indicator)),
+                hover_paint.map(|hover_paint| (group.clone(), hover_paint.indicator)),
             ));
         }
 
@@ -997,45 +1046,55 @@ impl RenderOnce for TextField {
         });
         // Kit's input paints Kit's theme caret and selection; the field's caret
         // follows its error state, and both follow a scope Kit's theme does not.
-        let caret = Hsla::from(active.caret);
-        let selection = Hsla::from(alpha(
-            color(ColorRole::PRIMARY),
-            crate::tokens::state::TEXT_SELECTION,
-        ));
+        let editor_ink = || {
+            (
+                Hsla::from(rest.caret),
+                Hsla::from(alpha(
+                    color(ColorRole::PRIMARY),
+                    crate::tokens::state::TEXT_SELECTION,
+                )),
+            )
+        };
         let editor: AnyElement = match &self.input {
-            FieldInput::Single(state) => CaretReport::around(
-                Input::new(state)
-                    .appearance(false)
-                    .with_size(Size::XSmall)
-                    .disabled(disabled)
-                    .readonly(self.read_only)
-                    .when_some(name.clone(), |this, label| this.aria_label(label))
-                    .p_0()
-                    .h(rem(24.))
-                    .text_size(TypeRole::BodyLarge.scale().font_size)
-                    .line_height(TypeRole::BodyLarge.scale().line_height)
-                    .into_any_element(),
-                state.clone(),
-            )
-            .ink(caret, selection, cx)
-            .into_any_element(),
-            FieldInput::Multi(state) => CaretReport::around(
-                Textarea::new(state)
-                    .appearance(false)
-                    .with_size(Size::XSmall)
-                    .disabled(disabled)
-                    .readonly(self.read_only)
-                    .when_some(name.clone(), |this, label| this.aria_label(label))
-                    .p_0()
-                    // Kit insets multi-line text by the XSmall input padding.
-                    .mx(px(-4.))
-                    .text_size(TypeRole::BodyLarge.scale().font_size)
-                    .line_height(TypeRole::BodyLarge.scale().line_height)
-                    .into_any_element(),
-                state.clone(),
-            )
-            .ink(caret, selection, cx)
-            .into_any_element(),
+            FieldInput::Single(state) => {
+                let (caret, selection) = editor_ink();
+                CaretReport::around(
+                    Input::new(state)
+                        .appearance(false)
+                        .with_size(Size::XSmall)
+                        .disabled(disabled)
+                        .readonly(self.read_only)
+                        .when_some(name.clone(), |this, label| this.aria_label(label))
+                        .p_0()
+                        .h(rem(24.))
+                        .text_size(TypeRole::BodyLarge.scale().font_size)
+                        .line_height(TypeRole::BodyLarge.scale().line_height)
+                        .into_any_element(),
+                    state.clone(),
+                )
+                .ink(caret, selection, cx)
+                .into_any_element()
+            }
+            FieldInput::Multi(state) => {
+                let (caret, selection) = editor_ink();
+                CaretReport::around(
+                    Textarea::new(state)
+                        .appearance(false)
+                        .with_size(Size::XSmall)
+                        .disabled(disabled)
+                        .readonly(self.read_only)
+                        .when_some(name.clone(), |this, label| this.aria_label(label))
+                        .p_0()
+                        // Kit insets multi-line text by the XSmall input padding.
+                        .mx(px(-4.))
+                        .text_size(TypeRole::BodyLarge.scale().font_size)
+                        .line_height(TypeRole::BodyLarge.scale().line_height)
+                        .into_any_element(),
+                    state.clone(),
+                )
+                .ink(caret, selection, cx)
+                .into_any_element()
+            }
             FieldInput::Static(value) => {
                 let masked = self.input_type.is_some_and(TextFieldInputType::masked);
                 let line = static_value(value, masked);
@@ -1122,9 +1181,15 @@ impl RenderOnce for TextField {
                             .text_color(rest.trailing)
                             .child(icon)
                     } else {
-                        icon_slot(icon, mix(rest.trailing, active.trailing))
+                        let trailing_ink = match active {
+                            Some(active) if focus_t > 0. => {
+                                blend(rest.trailing, active.trailing, focus_t)
+                            }
+                            _ => rest.trailing,
+                        };
+                        icon_slot(icon, trailing_ink)
                     };
-                    slot.when(live_hover, |this| {
+                    slot.when_some(hover_paint, |this, hover_paint| {
                         let ink = hover_paint.trailing;
                         this.group_hover(group.clone(), move |s| s.text_color(ink))
                     })
@@ -1149,7 +1214,7 @@ impl RenderOnce for TextField {
                     .text_color(label_color)
                     // An error field's label hovers to on-error-container,
                     // as its hovered preview paints.
-                    .when(live_hover, |this| {
+                    .when_some(hover_paint, |this, hover_paint| {
                         let ink = hover_paint.label;
                         this.group_hover(group.clone(), move |s| s.text_color(ink))
                     })

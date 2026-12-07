@@ -261,21 +261,29 @@ pub(crate) fn tab_paint(
             press: Rgba::default(),
         };
     }
-    let active = match variant {
-        TabsVariant::Primary => color(ColorRole::PRIMARY),
-        TabsVariant::Secondary => color(ColorRole::ON_SURFACE),
+    let active_role = match variant {
+        TabsVariant::Primary => ColorRole::PRIMARY,
+        TabsVariant::Secondary => ColorRole::ON_SURFACE,
     };
     let layer = if variant == TabsVariant::Primary && selected {
         color(ColorRole::PRIMARY)
     } else {
         color(ColorRole::ON_SURFACE)
     };
-    TabPaint {
-        content: blend(
+    let fade = fade.clamp(0., 1.);
+    let content = if fade <= 0. {
+        color(ColorRole::ON_SURFACE_VARIANT)
+    } else if fade >= 1. {
+        color(active_role)
+    } else {
+        blend(
             color(ColorRole::ON_SURFACE_VARIANT),
-            active,
-            fade.clamp(0., 1.),
-        ),
+            color(active_role),
+            fade,
+        )
+    };
+    TabPaint {
+        content,
         hover: layer.opacity(state::HOVER),
         press: layer.opacity(state::PRESS),
     }
@@ -284,11 +292,15 @@ pub(crate) fn tab_paint(
 /// Whether measured spans differ by more than rounding. The indicator drawn from
 /// a measurement can move a tab's rounded edge by a fraction of a pixel, and a
 /// redraw for that would flip it back: a loop of frames, at some scales forever.
-fn spans_moved(old: &[(f32, f32)], new: &[(f32, f32)]) -> bool {
+fn spans_moved_iter(old: &[(f32, f32)], new: impl ExactSizeIterator<Item = (f32, f32)>) -> bool {
     old.len() != new.len()
         || old.iter().zip(new).any(|(old, new)| {
             (old.0 - new.0).abs() > SPAN_TOLERANCE || (old.1 - new.1).abs() > SPAN_TOLERANCE
         })
+}
+#[cfg(test)]
+fn spans_moved(old: &[(f32, f32)], new: &[(f32, f32)]) -> bool {
+    spans_moved_iter(old, new.iter().copied())
 }
 const SPAN_TOLERANCE: f32 = 1.;
 
@@ -303,7 +315,12 @@ struct TabGeometry {
     /// Each tab's bounds, written by this frame's probes.
     slots: Vec<Bounds<Pixels>>,
     /// Where the sliding indicator is.
-    indicator: motion::TokenTransitionState<Bounds<Pixels>>,
+    indicator: motion::TokenChannel<Bounds<Pixels>>,
+    /// Allocated on demand only for scrollable tab rows.
+    scroll: Option<ScrollHandle>,
+    /// Per-tab color crossfade channels, keyed by tab value and pruned on item removal.
+    fades: Vec<(SharedString, u64, motion::TokenChannel<f32>)>,
+    fade_generation: u64,
 }
 
 /// The indicator's target for a tab's span along the row.
@@ -355,12 +372,6 @@ impl RenderOnce for MaterialTabs {
                 })
                 .into()
         });
-        let scroll = window
-            .use_keyed_state((self.id.clone(), "tab-scroll"), cx, |_, _| {
-                ScrollHandle::new()
-            })
-            .read(cx)
-            .clone();
         // What is measured as the row prepaints is kept beside the entity, not written to it:
         // a write while drawing reads as a change to whatever views hold this row, and the
         // row notifies, below, only when what it measured moved something on screen.
@@ -371,11 +382,14 @@ impl RenderOnce for MaterialTabs {
         let geometry = geometry_state.read(cx).clone();
         // Each tab's probe overwrites its slot in prepaint; only the row's size
         // changes it here, so a settled row is not written while drawing.
-        if geometry.borrow().probed.len() != count {
-            let mut geometry = geometry.borrow_mut();
-            geometry.probed.resize(count, (0., 0.));
-            geometry.slots.resize(count, Bounds::default());
-        }
+        let scroll = {
+            let mut g = geometry.borrow_mut();
+            if g.probed.len() != count {
+                g.probed.resize(count, (0., 0.));
+                g.slots.resize(count, Bounds::default());
+            }
+            scrollable.then(|| g.scroll.get_or_insert_with(ScrollHandle::new).clone())
+        };
 
         let selected = self
             .items
@@ -394,7 +408,7 @@ impl RenderOnce for MaterialTabs {
             .skip(skip)
             .selected(selected)
             .select_on_focus(select)
-            .reveal(scrollable.then(|| scroll.clone()));
+            .reveal(scroll.clone());
         let entry = if specimen {
             None
         } else {
@@ -430,8 +444,7 @@ impl RenderOnce for MaterialTabs {
                 .when(primary, |bar| bar.rounded_t(thickness))
         };
         let sliding = measured.map(|(left, width)| {
-            let indicator = geometry.borrow().indicator.clone();
-            let at = indicator.follow(
+            let at = geometry.borrow_mut().indicator.follow(
                 indicator_target((left, width), inset),
                 MotionToken::DefaultSpatial,
                 window,
@@ -451,25 +464,39 @@ impl RenderOnce for MaterialTabs {
             .h_full()
             .flex()
             .flex_row()
-            .when(scrollable, |lane| {
+            .when_some(scroll.as_ref(), |lane, scroll| {
                 lane.overflow_x_scroll()
-                    .track_scroll(&scroll)
+                    .track_scroll(scroll)
                     .pl(rem(SCROLL_INSET))
             });
 
+        let fade_generation = {
+            let mut g = geometry.borrow_mut();
+            g.fade_generation = g.fade_generation.wrapping_add(1);
+            g.fade_generation
+        };
+        let parent_id: std::sync::Arc<ElementId> = self.id.clone().into();
         for (index, item) in self.items.into_iter().enumerate() {
             let is_selected = selected == Some(index);
             let preview = item.preview;
             let disabled = item.is_disabled();
             let enabled = !disabled;
-            let tab_id = ElementId::NamedChild(self.id.clone().into(), item.value.clone());
-            let fade = motion::token_value(
-                (tab_id.clone(), "tab-fade"),
-                if is_selected { 1. } else { 0. },
-                MotionToken::FastEffects,
-                window,
-                cx,
-            );
+            let tab_id = ElementId::NamedChild(parent_id.clone(), item.value.clone());
+            let fade = {
+                let mut g = geometry.borrow_mut();
+                let target = if is_selected { 1. } else { 0. };
+                if let Some((_, generation, channel)) =
+                    g.fades.iter_mut().find(|(v, _, _)| *v == item.value)
+                {
+                    *generation = fade_generation;
+                    channel.follow(target, MotionToken::FastEffects, window, cx)
+                } else {
+                    let mut channel = motion::TokenChannel::default();
+                    let value = channel.follow(target, MotionToken::FastEffects, window, cx);
+                    g.fades.push((item.value.clone(), fade_generation, channel));
+                    value
+                }
+            };
             let paint = tab_paint(variant, is_selected, fade, disabled);
             let focus = handles[index]
                 .clone()
@@ -535,7 +562,7 @@ impl RenderOnce for MaterialTabs {
             let click_focus = focus.clone();
             let on_change = self.on_change.clone();
             let value = item.value.clone();
-            let reveal = scrollable.then(|| scroll.clone());
+            let reveal = scroll.clone();
             let tab = gpui_base::Tab::new(tab_id.clone())
                 .selected(is_selected)
                 .disabled(disabled)
@@ -627,6 +654,13 @@ impl RenderOnce for MaterialTabs {
                 },
             ));
         }
+        {
+            let mut g = geometry.borrow_mut();
+            if g.fades.len() > count {
+                g.fades
+                    .retain(|(_, generation, _)| *generation == fade_generation);
+            }
+        }
         let lane = {
             let geometry = geometry.clone();
             let geometry_state = geometry_state.clone();
@@ -634,24 +668,44 @@ impl RenderOnce for MaterialTabs {
             super::prepaint_bounds(lane.children(sliding), move |_, window, cx| {
                 // Offsets from the first tab.
                 let mut current = geometry.borrow_mut();
-                let bounds = &current.slots;
-                let Some(first) = bounds.first().map(|b| f32::from(b.left())) else {
+                let Some(origin_left) = current.slots.first().map(|b| f32::from(b.left())) else {
                     return;
                 };
-                let tabs: Vec<(f32, f32)> = bounds
-                    .iter()
-                    .take(count)
-                    .map(|b| (f32::from(b.left()) - first, f32::from(b.size.width)))
-                    .collect();
-                let contents: Vec<(f32, f32)> = current
-                    .probed
-                    .iter()
-                    .map(|(left, width)| (*left - first, *width))
-                    .collect();
+                let tabs_len = current.slots.len().min(count);
                 let first = current.tabs.is_empty();
                 let moved = !first
-                    && (spans_moved(&current.tabs, &tabs)
-                        || spans_moved(&current.contents, &contents));
+                    && (spans_moved_iter(
+                        &current.tabs,
+                        current.slots[..tabs_len]
+                            .iter()
+                            .map(|b| (f32::from(b.left()) - origin_left, f32::from(b.size.width))),
+                    ) || spans_moved_iter(
+                        &current.contents,
+                        current
+                            .probed
+                            .iter()
+                            .map(|(left, width)| (*left - origin_left, *width)),
+                    ));
+                let TabGeometry {
+                    tabs,
+                    contents,
+                    probed,
+                    slots,
+                    indicator,
+                    ..
+                } = &mut *current;
+                tabs.clear();
+                tabs.extend(
+                    slots[..tabs_len]
+                        .iter()
+                        .map(|b| (f32::from(b.left()) - origin_left, f32::from(b.size.width))),
+                );
+                contents.clear();
+                contents.extend(
+                    probed
+                        .iter()
+                        .map(|(left, width)| (*left - origin_left, *width)),
+                );
                 // The first measure changes nothing on screen: the row drew its indicator
                 // under the selected tab. So the indicator only starts from there, and the
                 // view holding the row, a list of many, is not built again for it.
@@ -662,7 +716,7 @@ impl RenderOnce for MaterialTabs {
                         tabs.get(index)
                     };
                     if let Some(span) = span {
-                        current.indicator.sample(
+                        indicator.sample(
                             indicator_target(*span, inset),
                             MotionToken::DefaultSpatial,
                             window,
@@ -670,8 +724,6 @@ impl RenderOnce for MaterialTabs {
                         );
                     }
                 }
-                current.tabs = tabs;
-                current.contents = contents;
                 // Draw the indicator at the measured place: the state's
                 // notification reaches the view holding this row, not the whole
                 // window. Only a real move does: layout rounding alone would

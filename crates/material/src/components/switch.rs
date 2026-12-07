@@ -266,34 +266,29 @@ fn switch_paint(checked: bool, disabled: bool, error: bool) -> SwitchPaint {
 /// Hover styles resolve against this group.
 const SWITCH_GROUP: &str = "material-switch";
 
+#[derive(Default)]
+struct SwitchChannels {
+    thumb: motion::TokenChannel<f32>,
+    /// Not followed by a static specimen, which leaves it to start over.
+    size: Option<motion::TokenChannel<f32>>,
+}
+
 /// What a switch keeps between frames, in one entity; each channel keeps its own clock.
 struct SwitchState {
     focus: FocusHandle,
-    thumb: motion::TokenTransitionState<f32>,
-    /// Not followed by a static specimen, which leaves it to start over.
-    size: std::cell::RefCell<Option<motion::TokenTransitionState<f32>>>,
+    channels: Rc<std::cell::RefCell<SwitchChannels>>,
 }
 
 impl RenderOnce for MaterialSwitch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, cx| SwitchState {
             focus: cx.focus_handle(),
-            thumb: Default::default(),
-            size: Default::default(),
+            channels: Rc::new(std::cell::RefCell::new(SwitchChannels::default())),
         });
-        let state = state.read(cx);
-        let focus = state.focus.clone();
-        let thumb = state.thumb.clone();
-        let size_channel = (self.preview.is_none()).then(|| {
-            state
-                .size
-                .borrow_mut()
-                .get_or_insert_with(Default::default)
-                .clone()
-        });
-        if self.preview.is_some() {
-            state.size.borrow_mut().take();
-        }
+        let (focus, channels) = {
+            let state = state.read(cx);
+            (state.focus.clone(), state.channels.clone())
+        };
         // A press is a press, by mouse or touch; a held row carries every keyed state on
         // every frame of a scroll.
         let press_state = window.use_keyed_state((self.id.clone(), "pressed"), cx, |_, _| false);
@@ -314,18 +309,29 @@ impl RenderOnce for MaterialSwitch {
         let icon = self.icons.shows(self.checked);
         // Position and size follow separate fast spatial springs, so a press
         // during a toggle retargets only the size, from where it is.
-        let t = thumb.follow(
-            if self.checked { 1. } else { 0. },
-            MotionToken::FastSpatial,
-            window,
-            cx,
-        );
         let target = handle_size(self.checked, icon, pressed);
-        let size = match size_channel {
-            Some(channel) => channel.follow(target, MotionToken::FastSpatial, window, cx),
-            None => target,
-        }
-        .clamp(0., HANDLE_PRESSED);
+        let (t, size) = {
+            let mut channels = channels.borrow_mut();
+            let t = channels.thumb.follow(
+                if self.checked { 1. } else { 0. },
+                MotionToken::FastSpatial,
+                window,
+                cx,
+            );
+            let size = if preview.is_some() {
+                channels.size = None;
+                target
+            } else {
+                channels.size.get_or_insert_with(Default::default).follow(
+                    target,
+                    MotionToken::FastSpatial,
+                    window,
+                    cx,
+                )
+            }
+            .clamp(0., HANDLE_PRESSED);
+            (t, size)
+        };
         let left = handle_left(t, size);
         let paint = switch_paint(self.checked, disabled, self.error);
         let clear = Rgba {

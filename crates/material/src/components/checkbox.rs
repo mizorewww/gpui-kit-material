@@ -47,7 +47,7 @@ fn mark_points(morph: f32) -> [(f32, f32); 3] {
 
 /// The polyline through `points` cut to the `progress` fraction of its
 /// length (0 nothing, 1 all of it).
-fn partial_polyline(points: [(f32, f32); 3], progress: f32) -> Vec<(f32, f32)> {
+fn partial_polyline_points(points: [(f32, f32); 3], progress: f32) -> ([(f32, f32); 3], usize) {
     let progress = if progress.is_finite() {
         progress.clamp(0., 1.)
     } else {
@@ -56,22 +56,31 @@ fn partial_polyline(points: [(f32, f32); 3], progress: f32) -> Vec<(f32, f32)> {
     let segment = |a: (f32, f32), b: (f32, f32)| ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
     let lengths = [segment(points[0], points[1]), segment(points[1], points[2])];
     let mut remaining = (lengths[0] + lengths[1]) * progress;
-    let mut out = vec![points[0]];
+    let mut out = [points[0]; 3];
+    let mut len = 1;
     for (i, length) in lengths.into_iter().enumerate() {
         if remaining <= 0. {
             break;
         }
         let (a, b) = (points[i], points[i + 1]);
         if remaining >= length {
-            out.push(b);
+            out[len] = b;
+            len += 1;
             remaining -= length;
         } else {
             let f = if length > 0. { remaining / length } else { 0. };
-            out.push((a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f));
+            out[len] = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+            len += 1;
             remaining = 0.;
         }
     }
-    out
+    (out, len)
+}
+
+#[cfg(test)]
+fn partial_polyline(points: [(f32, f32); 3], progress: f32) -> Vec<(f32, f32)> {
+    let (out, len) = partial_polyline_points(points, progress);
+    out[..len].to_vec()
 }
 
 /// The colors of a checkbox in one state.
@@ -100,41 +109,57 @@ fn checkbox_paint(selected: bool, enabled: bool, error: bool) -> CheckboxPaint {
     } else {
         ColorRole::PRIMARY
     };
-    let layers = selection_paint(selected, enabled, accent, error);
-    let outline = selection_paint(false, enabled, accent, error);
     if !enabled {
         let disabled = state::disabled(color(ColorRole::ON_SURFACE));
+        let clear = Rgba {
+            r: 0.,
+            g: 0.,
+            b: 0.,
+            a: 0.,
+        };
         return CheckboxPaint {
             container: disabled,
             mark: color(ColorRole::SURFACE),
             outline: disabled,
             outline_active: disabled,
-            hover: layers.hover,
-            focus: layers.focus,
-            press: layers.press,
-            ripple: outline.ink_active,
+            hover: clear,
+            focus: clear,
+            press: clear,
+            ripple: disabled,
         };
     }
+    let layers = selection_paint(selected, true, accent, error);
+    let accent_color = color(accent);
+    let (outline, outline_active) = if error {
+        (accent_color, accent_color)
+    } else if !selected {
+        (layers.ink, layers.ink_active)
+    } else {
+        (
+            color(ColorRole::ON_SURFACE_VARIANT),
+            color(ColorRole::ON_SURFACE),
+        )
+    };
     CheckboxPaint {
-        container: color(accent),
+        container: accent_color,
         mark: color(if error {
             ColorRole::ON_ERROR
         } else {
             ColorRole::ON_PRIMARY
         }),
-        outline: outline.ink,
-        outline_active: outline.ink_active,
+        outline,
+        outline_active,
         hover: layers.hover,
         focus: layers.focus,
         // The kit's checkbox presses in its hover layer's role, and ripples in
         // the other one (the radio button has them the other way around).
         press: layers.focus,
         ripple: if error {
-            color(accent)
+            accent_color
         } else if selected {
             color(ColorRole::ON_SURFACE)
         } else {
-            color(accent)
+            accent_color
         },
     }
 }
@@ -272,35 +297,48 @@ thread_local! {
 
 /// The channels of a live checkbox, each on its own clock. A static specimen follows none,
 /// and a checkbox that leaves one starts them over at their targets.
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct MarkChannels {
-    draw: motion::TokenTransitionState<f32>,
-    fill: motion::TokenTransitionState<f32>,
+    draw: motion::TokenChannel<f32>,
+    fill: motion::TokenChannel<f32>,
     /// The shape morphs on two channels: see `MarkShape::channel`.
-    morph: [motion::TokenTransitionState<f32>; 2],
+    morph: [motion::TokenChannel<f32>; 2],
+}
+
+struct CheckboxMotion {
+    shape: MarkShape,
+    channels: Option<MarkChannels>,
 }
 
 /// What a checkbox keeps between frames, in one entity.
 struct CheckboxKeyed {
-    focus: FocusHandle,
-    shape: MarkShape,
-    channels: std::cell::RefCell<Option<MarkChannels>>,
+    focus: Option<FocusHandle>,
+    motion: Rc<std::cell::RefCell<CheckboxMotion>>,
 }
 
 impl RenderOnce for MaterialCheckbox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let has_external_focus = self.focus.is_some();
         let keyed = window.use_keyed_state((self.id.clone(), "state"), cx, |_, cx| CheckboxKeyed {
-            focus: cx.focus_handle(),
-            shape: MarkShape {
-                shape: 0.,
-                channel: false,
-            },
-            channels: Default::default(),
+            focus: (!has_external_focus).then(|| cx.focus_handle()),
+            motion: Rc::new(std::cell::RefCell::new(CheckboxMotion {
+                shape: MarkShape {
+                    shape: 0.,
+                    channel: false,
+                },
+                channels: None,
+            })),
         });
-        let focus = self
-            .focus
-            .clone()
-            .unwrap_or_else(|| keyed.read(cx).focus.clone());
+        let focus = match self.focus {
+            Some(focus) => focus,
+            None => match keyed.read(cx).focus.clone() {
+                Some(focus) => focus,
+                None => keyed.update(cx, |keyed, cx| {
+                    keyed.focus.get_or_insert_with(|| cx.focus_handle()).clone()
+                }),
+            },
+        };
+        let motion_handle = keyed.read(cx).motion.clone();
         let preview = self.preview;
         let disabled = self.disabled || preview.is_some_and(|p| p.is_disabled());
         let enabled = !disabled;
@@ -309,64 +347,51 @@ impl RenderOnce for MaterialCheckbox {
         let keyboard_focus = forced(InteractionPreview::Focused)
             || (live && focus.is_focused(window) && window.last_input_was_keyboard());
         let selected = self.state != CheckboxState::Unchecked;
-        // An unchecking mark keeps the shape it had, so it retracts rather
-        // than morphing on its way out.
-        let previous = keyed.read(cx).shape;
-        let shape_target = match self.state {
-            CheckboxState::Checked => 0.,
-            CheckboxState::Indeterminate => 1.,
-            CheckboxState::Unchecked => previous.shape,
-        };
         let target = if selected { 1. } else { 0. };
-        let (fill, draw, morph) = if preview.is_some() {
-            keyed.read(cx).channels.borrow_mut().take();
-            (target, target, shape_target)
-        } else {
-            let channels = keyed
-                .read(cx)
-                .channels
-                .borrow_mut()
-                .get_or_insert_with(Default::default)
-                .clone();
-            let draw = channels
-                .draw
-                .follow(target, MotionToken::FastSpatial, window, cx);
-            // A mark drawing in from nothing takes its new shape at once:
-            // only a visible mark morphs between the check and the dash.
-            // Switching to the other morph channel starts it at its target.
-            let channel = if selected && previous.shape != shape_target && draw <= 1e-3 {
-                !previous.channel
+        let (fill, draw, morph) = {
+            let mut motion = motion_handle.borrow_mut();
+            // An unchecking mark keeps the shape it had, so it retracts rather
+            // than morphing on its way out.
+            let previous = motion.shape;
+            let shape_target = match self.state {
+                CheckboxState::Checked => 0.,
+                CheckboxState::Indeterminate => 1.,
+                CheckboxState::Unchecked => previous.shape,
+            };
+            if preview.is_some() {
+                motion.channels = None;
+                (target, target, shape_target)
             } else {
-                previous.channel
-            };
-            let next = MarkShape {
-                shape: shape_target,
-                channel,
-            };
-            // The channel it switches to starts anew, at its target.
-            let channels = if channel != previous.channel {
-                let mut fresh = channels;
-                fresh.morph[usize::from(channel)] = Default::default();
-                *keyed.read(cx).channels.borrow_mut() = Some(fresh.clone());
-                fresh
-            } else {
-                channels
-            };
-            if next != previous {
-                keyed.update(cx, |keyed, _| keyed.shape = next);
-            }
-            (
-                channels
+                let channels = motion.channels.get_or_insert_with(Default::default);
+                let draw = channels
+                    .draw
+                    .follow(target, MotionToken::FastSpatial, window, cx);
+                // A mark drawing in from nothing takes its new shape at once:
+                // only a visible mark morphs between the check and the dash.
+                // Switching to the other morph channel starts it at its target.
+                let channel = if selected && previous.shape != shape_target && draw <= 1e-3 {
+                    !previous.channel
+                } else {
+                    previous.channel
+                };
+                if channel != previous.channel {
+                    channels.morph[usize::from(channel)] = Default::default();
+                }
+                let fill = channels
                     .fill
-                    .follow(target, MotionToken::FastEffects, window, cx),
-                draw,
-                channels.morph[usize::from(channel)].follow(
+                    .follow(target, MotionToken::FastEffects, window, cx);
+                let morph = channels.morph[usize::from(channel)].follow(
                     shape_target,
                     MotionToken::FastSpatial,
                     window,
                     cx,
-                ),
-            )
+                );
+                motion.shape = MarkShape {
+                    shape: shape_target,
+                    channel,
+                };
+                (fill, draw, morph)
+            }
         };
         #[cfg(test)]
         MARK.with(|mark| mark.set((draw, morph)));
@@ -390,29 +415,31 @@ impl RenderOnce for MaterialCheckbox {
             a: paint.container.a * fill,
             ..paint.container
         };
-        let points = mark_points(morph);
-        let mark_color = paint.mark;
-        let mark = canvas(
-            |_, _, _| {},
-            move |bounds, _, window, _| {
-                let line = partial_polyline(points, draw);
-                if line.len() < 2 {
-                    return;
-                }
-                let unit = bounds.size.width / CONTAINER;
-                let at = |(x, y): (f32, f32)| bounds.origin + point(unit * x, unit * y);
-                let mut path = PathBuilder::stroke(unit * MARK_STROKE);
-                path.move_to(at(line[0]));
-                for &p in &line[1..] {
-                    path.line_to(at(p));
-                }
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, mark_color);
-                }
-            },
-        )
-        .absolute()
-        .inset_0();
+        let mark = (draw.is_finite() && draw > 0.).then(|| {
+            let points = mark_points(morph);
+            let mark_color = paint.mark;
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    let (line, len) = partial_polyline_points(points, draw);
+                    if len < 2 {
+                        return;
+                    }
+                    let unit = bounds.size.width / CONTAINER;
+                    let at = |(x, y): (f32, f32)| bounds.origin + point(unit * x, unit * y);
+                    let mut path = PathBuilder::stroke(unit * MARK_STROKE);
+                    path.move_to(at(line[0]));
+                    for &p in &line[1..len] {
+                        path.line_to(at(p));
+                    }
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, mark_color);
+                    }
+                },
+            )
+            .absolute()
+            .inset_0()
+        });
         let container = div()
             .when(cfg!(test), |c| {
                 c.debug_selector(|| "checkbox-container".into())
@@ -428,7 +455,7 @@ impl RenderOnce for MaterialCheckbox {
                 let ink = paint.outline_active;
                 c.group_hover(CHECKBOX_GROUP, move |style| style.border_color(ink))
             })
-            .child(mark);
+            .children(mark);
         let layer = div()
             .id("state-layer")
             .flex()
