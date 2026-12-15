@@ -7,6 +7,43 @@ commit messages.
 
 Nothing yet.
 
+## gpui-kit-material 0.7.0 (2026-12-15)
+
+`gpui-kit-material` 0.7.0 follows `gpui-kit` 1.0.0 (with `gpui-base` 1.0.0, official
+`gpui` 0.3.0 and `gpui-fast` 0.1.23) and `gpui-material-symbols` 0.6.0, and requires
+`gpui-kit-material-color` 0.1.1 (unchanged, so not released again). Kit 1.0 changes its
+default backend and makes final API corrections, so this release breaks too. No Material
+API changes.
+
+### Changed
+
+- Depend on `gpui-kit` and `gpui-base` 1.0.0 and `gpui-material-symbols` 0.6.0. Use
+  `gpui-kit = "1.0.0"` in your application so that one Kit, GPUI and icon set resolve.
+- Without the `gpui-fast` feature, the library now draws on official GPUI 0.3.0 (`gpui`,
+  `gpui_platform`, `gpui_platform_apple`, `gpui_platform_web`), Kit 1.0's default backend,
+  instead of `gpui-pre` 0.3.16. An application that depends on `gpui-pre` directly must
+  switch to `gpui = "=0.3.0"` or use GPUI through `gpui_kit`, and a `[patch]` of
+  `gpui-pre` no longer applies: patch `gpui` instead. Kit's feature keeps the name
+  `gpui-pre`.
+- With the `gpui-fast` feature, `gpui-fast` is pinned to `=0.1.23`, the release Kit 1.0.0
+  names. Its `ScrollDelta` has a `Pages` variant: a `match` on it in your code needs an
+  arm for it, or `pixel_delta`.
+- Kit 1.0 behavior that reaches Material's components: Base reports a radio's place in
+  its set zero-based, with the set's size on the radio group; keyboard focus moved by Tab
+  or the arrow keys scrolls Kit's scroll areas to show it; read-only and disabled Kit
+  inputs keep no undo history. See Kit's 1.0.0 release notes.
+- The consumer patch set (docs/ARCHITECTURE.md) moves to this release's revision
+  (`656affc`) and patches `gpui`, `gpui_platform_apple` and `gpui_platform_web` in place
+  of `gpui-pre`, `gpui-pre-apple` and `gpui-pre-web`, with the same engine patches,
+  carried over to official GPUI 0.3.0 and `gpui-fast` 0.1.23.
+
+### Known issues
+
+- On `gpui-fast` 0.1.23, notifying a view builds again each view around it whose subtree
+  read a scroll offset (Kit's text inputs and scrollbars read one): the engine no longer
+  draws around such a view from the last frame. Four of the Gallery's view-retention
+  tests fail on it.
+
 ## gpui-kit-material 0.6.0 (2026-12-07)
 
 `gpui-kit-material` 0.6.0 follows `gpui-kit` 0.13.0 (with `gpui-base` 0.13.0, `gpui-pre`

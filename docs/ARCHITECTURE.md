@@ -132,7 +132,7 @@ equivalent; six approximate translations await visual review. Raw SVG/data
 icons bypass the resolver. Cold-load and new-size/DPR raster costs must be
 measured before adding a cache beyond GPUI's.
 
-Symbols comes from crates.io (`gpui-material-symbols` 0.5), whose fonts and SVG pack
+Symbols comes from crates.io (`gpui-material-symbols` 0.6), whose fonts and SVG pack
 are in one data crate each. `embedded-symbols` enables its `embed-assets` (all four);
 without it nothing is embedded. The desktop Gallery embeds Symbols. The browser Gallery
 embeds none: `scripts/build-gallery-web.sh` copies the Outlined and Rounded fonts out of
@@ -145,41 +145,46 @@ implicitly.
 ## Engine patches
 
 One GPUI and one Base implementation are shared across Material, Kit and
-Symbols. The library depends on released crates only: `gpui-kit` and `gpui-base` 0.13.0,
-which name `gpui-fast` 0.1.22 or later (the library pins `=0.1.22`, the release it is tested with) and `gpui-pre` 0.3.16; Symbols (0.5.0) depends on crates.io
-`gpui-kit` 0.13 too, so a consumer resolves one Kit and its `IconNamed` is Material's.
+Symbols. The library depends on released crates only: `gpui-kit` and `gpui-base` 1.0.0,
+which name `gpui-fast` 0.1.23 or later (the library pins `=0.1.23`, the release it is tested with) and official `gpui` 0.3.0
+(with `gpui_platform`, `gpui_platform_apple` and `gpui_platform_web`, each `=0.3.0`; Kit 1.0
+replaced the `gpui-pre` snapshots with them); Symbols (0.6.0) depends on crates.io
+`gpui-kit` 1.0 too, so a consumer resolves one Kit and its `IconNamed` is Material's.
 The root `[patch.crates-io]` table redirects a few of those crates to `vendor/` for this
 workspace's Gallery. **These patches apply only inside this workspace**, and none is
 needed to build the library (`scripts/check-registry-consumer.sh` builds the package
-without them). A patched Zed checkout overriding `gpui-pre` overrides it for this kit
+without them). A patched Zed checkout overriding `gpui` overrides it for this kit
 too.
 
 ### Consumer patch set
 
 A downstream workspace that wants the Gallery's engine behavior patches `gpui-kit`,
-`gpui-pre`, `gpui-pre-apple`, `gpui-pre-web` and `gpui-fast` from this repository at
+`gpui`, `gpui_platform_apple`, `gpui_platform_web` and `gpui-fast` from this repository at
 one revision:
 
 ```toml
 [dependencies]
-gpui-kit = "0.13.0"
-gpui-kit-material = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "113007685db448fd3cee1521e5c95fef0bc36696" }
+gpui-kit = "1.0.0"
+gpui-kit-material = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "656affc0ee1e9daaa5b9e11513b887770b759777" }
 
 [patch.crates-io]
-gpui-kit = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "113007685db448fd3cee1521e5c95fef0bc36696" }
-gpui-pre = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "113007685db448fd3cee1521e5c95fef0bc36696" }
-gpui-pre-apple = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "113007685db448fd3cee1521e5c95fef0bc36696" }
-gpui-pre-web = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "113007685db448fd3cee1521e5c95fef0bc36696" }
-gpui-fast = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "113007685db448fd3cee1521e5c95fef0bc36696" }
+gpui-kit = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "656affc0ee1e9daaa5b9e11513b887770b759777" }
+gpui = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "656affc0ee1e9daaa5b9e11513b887770b759777" }
+gpui_platform_apple = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "656affc0ee1e9daaa5b9e11513b887770b759777" }
+gpui_platform_web = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "656affc0ee1e9daaa5b9e11513b887770b759777" }
+gpui-fast = { git = "https://github.com/mizorewww/gpui-kit-material", rev = "656affc0ee1e9daaa5b9e11513b887770b759777" }
 ```
 
 `[patch]` is read only from the top-level manifest, so it goes in your workspace root.
-The revision shown is `gpui-kit-material` 0.6.0's source, on Kit 0.13.0, gpui-fast
-0.1.22 and gpui-pre 0.3.16, with the engine patches of 0.1.3 (those that moved to Kit
+The revision shown is `gpui-kit-material` 0.7.0's source, on Kit 1.0.0, gpui-fast
+0.1.23 and official `gpui` 0.3.0, with the engine patches of 0.1.3 (those that moved to Kit
 0.9.1, `98c72b8`, and the nested scroll containers' wheel on `gpui-fast`) apart from the
-ones those releases now contain: the lazy tab-stop index, `try_update` and the `#[perf]` test repair on `gpui-pre`,
-`try_update` and the `#[perf]` test repair on `gpui-fast`, and `sbix` detection on
-`gpui-pre-apple`. CI does not build that revision
+ones those releases now contain: the lazy tab-stop index, `try_update` and the `#[perf]` test repair on
+`gpui` (as on `gpui-pre` before it), `try_update`, the `#[perf]` and the slow-view journal
+test repairs on `gpui-fast`, and `sbix` detection on `gpui_platform_apple`. Kit 1.0 moved
+the upstream backend from `gpui-pre`, `gpui-pre-apple` and `gpui-pre-web` to official
+`gpui`, `gpui_platform_apple` and `gpui_platform_web`; their patches carried over
+unchanged. CI does not build that revision
 again, and `scripts/check-package.sh` checks that this block differs from the template CI
 builds (`scripts/git-consumer/Cargo.toml.in`) only in its revision.
 
@@ -192,10 +197,10 @@ releases lack.
 
 | Consumer crate | Why a consumer may want it |
 | --- | --- |
-| `gpui-kit` | Kit 0.13.0's unchanged source with a normalized manifest that keeps WASM single-threaded by default (Kit's own `web-threads` feature, left out of the defaults, restores upstream's workers); published Kit enables `web-threads` by default. |
-| `gpui-pre`, `gpui-fast` | Spaces that overflow a wrapped row hang instead of starting the next one (upstream lacks this). On `gpui-pre`, a `measure_all` list measures its off-screen items over later frames after a width change, so a long `TextView` resizes without laying out every block per frame (gpui-fast 0.1.15 has it upstream). On `gpui-fast`, a wheel over nested scroll containers scrolls only the innermost one it moves, for the whole gesture, instead of every container under the pointer. `gpui-pre` also keeps `em` metrics for fonts without `m`, which gpui-fast 0.1.14 has upstream. |
-| `gpui-pre-apple` | Non-Latin and app-private fallback fonts on the upstream backend; gpui-fast 0.1.14 has them upstream. gpui-pre 0.3.16 draws `sbix` (and `COLR`, `CBDT`) color fonts itself. |
-| `gpui-pre-web` | The browser's IME panel opens at the caret, and a key or edit the IME owns stays whole, on the upstream backend; gpui-fast 0.1.14 has them upstream. Only matters on `wasm32`. |
+| `gpui-kit` | Kit 1.0.0's unchanged source with a normalized manifest that keeps WASM single-threaded by default (Kit's own `web-threads` feature, left out of the defaults, restores upstream's workers); published Kit enables `web-threads` by default. |
+| `gpui`, `gpui-fast` | Spaces that overflow a wrapped row hang instead of starting the next one (upstream lacks this). On `gpui`, a `measure_all` list measures its off-screen items over later frames after a width change, so a long `TextView` resizes without laying out every block per frame (gpui-fast 0.1.15 has it upstream). On `gpui-fast`, a wheel over nested scroll containers scrolls only the innermost one it moves, for the whole gesture, instead of every container under the pointer. `gpui` also keeps `em` metrics for fonts without `m`, which gpui-fast 0.1.14 has upstream. |
+| `gpui_platform_apple` | Non-Latin and app-private fallback fonts on the upstream backend; gpui-fast 0.1.14 has them upstream. `gpui` 0.3.0 (as `gpui-pre` 0.3.16 did) draws `sbix` (and `COLR`, `CBDT`) color fonts itself. |
+| `gpui_platform_web` | The browser's IME panel opens at the caret, and a key or edit the IME owns stays whole, on the upstream backend; gpui-fast 0.1.14 has them upstream. Only matters on `wasm32`. |
 
 The other gpui-fast crates (`-apple` apart, below, `-macos`, `-linux`, `-windows`,
 `-wgpu`, `-web`, `-platform`, `-macros`) and the upstream backend's platform crates come
@@ -206,12 +211,12 @@ beside upstream's `gpui-fps`; so does this workspace.
 
 | Vendored | Source | Why |
 | --- | --- | --- |
-| `gpui-kit` | crates.io 0.13.0 (tag `v0.13.0`, `24bbe05a`), unchanged source | Normalized manifest drops `web-threads` from the defaults, so WASM is single-threaded on stable (enabling `web-threads` restores it). Hashes in `SOURCE.md`/`SOURCE.json`. |
-| `gpui-pre` (GPUI `=0.3.16`) | crates.io + patches (`SOURCE.json`, `*-patch.md`) | `em`/`ch` metrics for fonts without `m` (`em-fallback-patch.md`); overflowing spaces hang instead of starting a wrapped row (`hanging-space-patch.md`); a width change lays out a `measure_all` list's shown items first and the rest over later frames (`list-width-remeasure-patch.md`); test-harness repairs. 0.3.14 has its own lazy tab-stop index and `try_update` in the profiler, and 0.3.16 its `style.rs` tests as `#[test]`, so those patches are gone. |
-| `gpui-pre-apple` | crates.io 0.3.16 + patches (`SOURCE.json`, `VENDORED.md`) | Non-Latin and app-private fallback fonts. 0.3.16 detects `sbix` color fonts upstream. |
-| `gpui-pre-web` | crates.io 0.3.16 + patches (`SOURCE.json`, `MATERIAL-PATCHES.md`) | Moves the hidden IME input to the caret when a composition starts and on `update_ime_position`, where a browser opens its candidate window and it takes no clicks; keeps a composition's keys from GPUI and a replaced emoji whole. |
-| `gpui-fast` | crates.io 0.1.22 + patches (`SOURCE.json`, `MATERIAL-PATCHES.md`), recorded by `scripts/vendor-gpui-fast.py --published 0.1.22` | Material's earlier Fast PRs are released in 0.1.14 and 0.1.15: wheel at its limit (#104), hover freeze for listeners (#105), released entities in a spliced view (#106), web IME (#108, #109, #110), macOS fonts (#111, #112), lazy tab stops (#113), `record_entities_accessed` (#114), `em` metrics (#115), `sbix` color fonts (#119), a `measure_all` list's measurement after a width change (#129). Local: hanging overflow spaces (`src/text_system/line_layout.rs`, `line_wrapper.rs`), a wheel scrolls only the innermost nested scroll container it moves and stays with it for the gesture (`src/fast/layers/wheel_latch.rs`), test-harness repairs. 0.1.19 has `try_update` in the profiler upstream, and 0.1.22 its `style.rs` tests as `#[test]`. |
-| `gpui-fast-apple` | crates.io 0.1.22 + a test (`SOURCE.json`, `MATERIAL-PATCHES.md`) | Workspace only, no runtime change: the `font_fallback` regression test with the Gallery's fonts (0.1.19 has the warning fix upstream). Not in the consumer set. |
+| `gpui-kit` | crates.io 1.0.0 (tag `v1.0.0`, `9c586e3a`), unchanged source | Normalized manifest drops `web-threads` from the defaults, so WASM is single-threaded on stable (enabling `web-threads` restores it). Hashes in `SOURCE.md`/`SOURCE.json`. |
+| `gpui` (official GPUI `=0.3.0`, Zed `531fd5df`) | crates.io + patches (`SOURCE.json`, `*-patch.md`) | `em`/`ch` metrics for fonts without `m` (`em-fallback-patch.md`); overflowing spaces hang instead of starting a wrapped row (`hanging-space-patch.md`); a width change lays out a `measure_all` list's shown items first and the rest over later frames (`list-width-remeasure-patch.md`); test-harness repairs. Carried over from `gpui-pre` 0.3.16, whose files `gpui` 0.3.0 shares; `gpui-pre` 0.3.14 had its own lazy tab-stop index and `try_update` in the profiler, and 0.3.16 its `style.rs` tests as `#[test]`, so those patches are gone. |
+| `gpui_platform_apple` | crates.io 0.3.0 + patches (`SOURCE.json`, `VENDORED.md`) | Non-Latin and app-private fallback fonts. Upstream detects `sbix` color fonts (since `gpui-pre-apple` 0.3.16). |
+| `gpui_platform_web` | crates.io 0.3.0 + patches (`SOURCE.json`, `MATERIAL-PATCHES.md`) | Moves the hidden IME input to the caret when a composition starts and on `update_ime_position`, where a browser opens its candidate window and it takes no clicks; keeps a composition's keys from GPUI and a replaced emoji whole. |
+| `gpui-fast` | crates.io 0.1.23 + patches (`SOURCE.json`, `MATERIAL-PATCHES.md`), recorded by `scripts/vendor-gpui-fast.py --published 0.1.23` | Material's earlier Fast PRs are released in 0.1.14 and 0.1.15: wheel at its limit (#104), hover freeze for listeners (#105), released entities in a spliced view (#106), web IME (#108, #109, #110), macOS fonts (#111, #112), lazy tab stops (#113), `record_entities_accessed` (#114), `em` metrics (#115), `sbix` color fonts (#119), a `measure_all` list's measurement after a width change (#129). Local: hanging overflow spaces (`src/text_system/line_layout.rs`, `line_wrapper.rs`), a wheel scrolls only the innermost nested scroll container it moves and stays with it for the gesture (`src/fast/layers/wheel_latch.rs`), test-harness repairs. 0.1.19 has `try_update` in the profiler upstream, 0.1.22 its `style.rs` tests as `#[test]`, and 0.1.23 a slow-view journal test on the test clock. |
+| `gpui-fast-apple` | crates.io 0.1.23 + a test (`SOURCE.json`, `MATERIAL-PATCHES.md`) | Workspace only, no runtime change: the `font_fallback` regression test with the Gallery's fonts (0.1.19 has the warning fix upstream). Not in the consumer set. |
 
 **Replaced by Material code.** No engine patch remains for these:
 
@@ -236,17 +241,17 @@ page uses a playback handle. The Gallery's are in its buttons and loading pages.
 
 **Lazy tab stops.** `TabStopMap` records insertions during paint and builds the
 order and focus lookup on the first query after a change, on both backends upstream
-(gpui-fast since 0.1.14, gpui-pre since 0.3.14), so no patch carries it. A per-insertion
+(gpui-fast since 0.1.14, `gpui-pre` since 0.3.14 and so official `gpui` 0.3.0), so no patch carries it. A per-insertion
 `SumTree` update scaled with the focusable elements a frame replays, which a
 composited scrolling list replays every frame, in Kit's lists as in Material's.
 gpui-fast 0.1.20 fixes gpui-kit#3612: a focus handle tracked twice is one tab stop.
-gpui-pre 0.3.16's results still include it; no Material widget reaches it
+Official `gpui` 0.3.0's results still include it; no Material widget reaches it
 (`crates/material/tests/tab_stops.rs` pins each backend's behavior).
 
 **Backend selection.** Material, the Gallery, gallery-web and the benches expose
 `gpui-fast`, forwarding to Kit's backend feature. The Gallery, gallery-web and the
 benches turn it on by default; the library does not, because features unify: a library
-that selects Fast moves its consumer's whole Kit, and any `gpui-pre` patch the consumer
+that selects Fast moves its consumer's whole Kit, and any `gpui` patch the consumer
 carries, onto the other engine. No library code depends on the backend; only tests that
 observe Fast's retained views are gated on it. Material's `gpui` alias points to
 Kit, so upstream and Fast types cannot mix. Cargo still compiles upstream
