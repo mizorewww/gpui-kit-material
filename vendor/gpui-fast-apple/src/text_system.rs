@@ -363,6 +363,13 @@ impl AppleTextSystemState {
             }
         }
         self.memory_source.add_fonts(handles.into_iter())?;
+        // Fonts chosen for requests with fallbacks carry a cascade built before
+        // the fonts just added existed. Choose them again with new font IDs on
+        // their next request; the old IDs stay valid for lines already laid out.
+        self.font_selections
+            .retain(|font, _| font.fallbacks.is_none());
+        self.font_ids_by_font_key
+            .retain(|key, _| key.font_fallbacks.is_none());
         Ok(())
     }
 
@@ -388,29 +395,8 @@ impl AppleTextSystemState {
             let full_name = native_font.get_string_by_name_key(CTFontNameSpecifier::Full);
             let postscript_name =
                 native_font.get_string_by_name_key(CTFontNameSpecifier::PostScript);
-            // This block contains a precautionary fix to guard against loading fonts
-            // that might cause panics due to `.unwrap()`s up the chain.
-            {
-                // We use the 'm' character for text measurements in various spots
-                // (e.g., the editor). However, at time of writing some of those usages
-                // will panic if the font has no 'm' glyph.
-                //
-                // Therefore, we check up front that the font has the necessary glyph.
-                let has_m_glyph = font.glyph_for_char('m').is_some();
-
-                // HACK: The 'Segoe Fluent Icons' font does not have an 'm' glyph,
-                // but we need to be able to load it for rendering Windows icons in
-                // the Storybook (on macOS).
-                let is_segoe_fluent_icons = full_name.as_deref() == Some("Segoe Fluent Icons");
-
-                if !has_m_glyph && !is_segoe_fluent_icons {
-                    // I spent far too long trying to track down why a font missing the 'm'
-                    // character wasn't loading. This log statement will hopefully save
-                    // someone else from suffering the same fate.
-                    log::warn!("font {full_name:?} has no 'm' character and was not loaded");
-                    continue;
-                }
-            }
+            // A valid non-Latin font need not contain 'm': gpui-fast measures
+            // `em` through fallback shaping when the font has no 'm' glyph.
 
             // We've seen a number of panics in production caused by calling font.properties()
             // which unwraps a downcast to CFNumber. This is an attempt to avoid the panic,
