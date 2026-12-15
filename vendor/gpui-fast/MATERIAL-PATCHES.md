@@ -62,3 +62,24 @@ along it; one going mainly across it (a vertical swipe over a horizontal strip, 
 a little sideways movement) moves it as before without taking the event, so the page
 scrolls too. Tests: `src/fast/tests/wheel_latch.rs`. The upstream backend (`gpui-pre`) keeps
 upstream's wheel behavior.
+
+`src/fast/splice.rs` (with tests in `src/fast/tests/splice.rs`): splicing around views
+that read a scroll offset. 0.1.23 draws a view from last frame around its rebuilt
+("gap") views only if nothing in the whole subtree read an offset, because a rebuilt gap
+can set an offset after the gaps were chosen. That covers the gaps themselves and every
+kept sibling, so a view holding any scroll container, text input or scrollbar was built
+again whenever anything in it was notified: in the Gallery, every frame of a preview
+animation and every wheel step rebuilt the Gallery, its content view and the lead row.
+Here the splice is refused only where ordinary drawing could see a gap's write: the
+view's own elements read an offset; a kept view after a gap (in drawing order) read an
+offset, and it is or holds a cached view with a cached gap before it (cached views are
+built at prepaint, after the splice lays the gaps out). Before each gap is built, the
+kept readers before it are checked again, and the splice gives way to ordinary drawing,
+the gaps built so far handed over, if a gap set what one read. Kept views before every
+gap are reused before any gap is built in ordinary drawing too. As `reuse_retained_paint`
+does for a reused view, the splice's paint marks a kept view whose offset moved since
+for the next frame and asks for that frame (a read at paint time, or a plain gap's
+prepaint-time write to an offset a later cached view read at render time, is shown one
+frame later, as a paint read is upstream). Upstream's offset tests in
+`copied_beside_gaps` pass unchanged; `an_offset_reader_kept_after_a_gap_leaves_the_view_around_them_spliced`
+fails without the patch.

@@ -241,9 +241,17 @@
       "upstream_sha256": "916497fb4e12b9a80edd7392a1814a29ef7ea1de573e66fa20a456f86c7d91ee",
       "local_sha256": "61fd26a87b7a26c68119a7f6b811406c29ede2d9e83b246d86e25f3f63b10cd5"
     },
+    "src/fast/splice.rs": {
+      "upstream_sha256": "92c5e95c5fa2463699ab991f9d568a84297bf390f8f81853043081389d2ba1fb",
+      "local_sha256": "7bfb40e4bd513089f8587c21286e5cc9c9bead713684280cf47ff48bbda1977a"
+    },
     "src/fast/tests/mod.rs": {
       "upstream_sha256": "e83e0fc2b38ab7bd36660abf2d9dd8aa1247135c4b4891e1113e0c81a8eee277",
       "local_sha256": "0a2865100ed3b809949c22a03742f2c980732231bc3fe2c9735a052e74125d96"
+    },
+    "src/fast/tests/splice.rs": {
+      "upstream_sha256": "a44fc95ec4454ed9759c2cf096249e018b113ff64ff1b5e6d528457edfc5ed32",
+      "local_sha256": "35bddde038f5d953ff7d39f0d7471f2ab74d7154563d106056951e00aaa36162"
     },
     "src/svg_renderer.rs": {
       "upstream_sha256": "9a7b0d86b3133061fe8d5fbf5b9f8cc03843d449a119eb9e201ba3b3f0b7443a",

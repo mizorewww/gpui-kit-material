@@ -337,9 +337,11 @@ impl Window {
         let records = &self.rendered_frame.retained.records;
         let record = &records[previous];
         let layout = record.layout.as_ref()?;
-        // A rebuilt gap can change an offset after gap selection. Let
-        // ordinary drawing check each view's reads when it tries to reuse it.
-        if read_an_offset(&record.dependencies)
+        // A rebuilt gap can change an offset after gap selection. The view's
+        // own elements read theirs around its nested views, so let ordinary
+        // drawing check them; what the views kept read is checked once the
+        // gaps are built (see `kept_offset_read_changed`).
+        if read_an_offset(&record.own_dependencies)
             || layout.rem_size != self.rem_size()
             || layout.text_style != self.text_style()
             || cx.dependencies_changed(&record.own_dependencies, self.inside_notified_view())
@@ -399,6 +401,10 @@ impl Window {
             return None;
         }
 
+        let Some(readers) = self.kept_offset_readers(previous, &gaps) else {
+            return None;
+        };
+
         let mut kept = kept_keys(
             &layout.keys,
             gaps.iter()
@@ -433,7 +439,15 @@ impl Window {
         let mut built = Vec::with_capacity(gaps.len());
         let mut unchanged = true;
         let mut same_roots = true;
+        let mut offset_moved = false;
         for gap in gaps {
+            // A view kept between the gaps built so far and this one is
+            // reused there by ordinary drawing, which would build it again
+            // if a gap before it set an offset it read.
+            if self.kept_offset_read_changed(&readers, gap) {
+                offset_moved = true;
+                break;
+            }
             let (gap, gap_layout) = self.lay_out_gap(gap, cx)?;
             built.push(gap);
             match gap_layout {
@@ -445,7 +459,11 @@ impl Window {
                 }
             }
         }
-        if !same_roots || self.fonts_stale() {
+        if !same_roots
+            || offset_moved
+            || self.fonts_stale()
+            || self.kept_offset_read_changed(&readers, usize::MAX)
+        {
             // The view around them is built after all; the views built so
             // far are taken over by their elements there, not built twice.
             self.layout_engine.as_mut().unwrap().release_kept(&kept);
@@ -529,8 +547,7 @@ impl Window {
         }
         let records = &self.rendered_frame.retained.records;
         let record = &records[previous];
-        if read_an_offset(&record.dependencies)
-            || cx.notified_dependencies_changed(&record.own_dependencies)
+        if cx.notified_dependencies_changed(&record.own_dependencies)
             || !self.hovers_unchanged(&record.own_hovers)
         {
             return None;
@@ -554,6 +571,13 @@ impl Window {
             index += nested.nested + 1;
         }
         if gaps.is_empty() {
+            return None;
+        }
+        // A rebuilt gap can change an offset after gap selection, and cached
+        // gaps are built after this. Let ordinary drawing check each view's
+        // reads when it tries to reuse it, unless no view kept from last frame
+        // could read what a gap sets before ordinary drawing would.
+        if self.offset_read_after_gap(previous, &gaps) {
             return None;
         }
         // As in `splice_layout`: deferred draws outside the gaps could replay
@@ -585,6 +609,84 @@ impl Window {
             layout,
             held: Vec::new(),
         })
+    }
+
+    /// Whether last frame's view `previous`, about to be drawn around the
+    /// nested views `gaps`, read a scroll offset in its own elements or in a
+    /// nested view kept as it was that comes after a gap. A gap's own reads
+    /// are taken again as it is built, in drawing order, and ordinary drawing
+    /// reuses a view kept before every gap before it builds any gap.
+    fn offset_read_after_gap(&self, previous: usize, gaps: &[usize]) -> bool {
+        let records = &self.rendered_frame.retained.records;
+        let record = &records[previous];
+        if read_an_offset(&record.own_dependencies) {
+            return true;
+        }
+        let Some(&first) = gaps.first() else {
+            return false;
+        };
+        let mut index = first;
+        while index <= previous + record.nested {
+            let nested = &records[index];
+            if !gaps.contains(&index) && read_an_offset(&nested.dependencies) {
+                return true;
+            }
+            index += nested.nested + 1;
+        }
+        false
+    }
+
+    /// The nested views of last frame's view `previous`, kept around the
+    /// gaps `gaps` (which are in drawing order), that come after a gap and
+    /// read a scroll offset, which a gap built before them could set. A view
+    /// kept before every gap is reused before any gap is built in ordinary
+    /// drawing too. `None` where such a view is or holds a cached view and a
+    /// gap before it is or holds one: ordinary drawing decides to reuse a
+    /// cached view when it prepaints it, after the cached views before it
+    /// were built, which happens after the splice lays the gaps out.
+    fn kept_offset_readers(&self, previous: usize, gaps: &[usize]) -> Option<Vec<usize>> {
+        let records = &self.rendered_frame.retained.records;
+        let record = &records[previous];
+        let holds_cached = |index: usize| {
+            records[index..=index + records[index].nested]
+                .iter()
+                .any(|record| record.is_cached())
+        };
+        let mut readers = Vec::new();
+        let Some(&first) = gaps.first() else {
+            return Some(readers);
+        };
+        let mut cached_gap = false;
+        let mut index = first;
+        while index <= previous + record.nested {
+            let nested = &records[index];
+            if gaps.contains(&index) {
+                cached_gap = cached_gap || holds_cached(index);
+            } else if read_an_offset(&nested.dependencies) {
+                if cached_gap && holds_cached(index) {
+                    return None;
+                }
+                readers.push(index);
+            }
+            index += nested.nested + 1;
+        }
+        Some(readers)
+    }
+
+    /// Whether an offset one of the kept views `readers` that comes before
+    /// the gap `before` read has moved since last frame: a gap built again
+    /// before it set it.
+    fn kept_offset_read_changed(&self, readers: &[usize], before: usize) -> bool {
+        let records = &self.rendered_frame.retained.records;
+        readers
+            .iter()
+            .take_while(|&&reader| reader < before)
+            .any(|&reader| {
+                crate::fast::layers::invalidate::offset_read_changed(
+                    self,
+                    &records[reader].dependencies,
+                )
+            })
     }
 
     /// Whether last frame's view `nested`, inside a view being drawn around
@@ -1157,6 +1259,26 @@ impl Window {
                 record.paint = PaintStatus::Painted { source: None };
                 copied_hovers.extend_from_slice(&record.hover_dependencies);
             }
+        }
+
+        // A copied record that read an offset a gap set since is painted as
+        // it was, as a view drawn from last frame is (see
+        // `reuse_retained_paint`), and built on the next frame, which is
+        // asked for.
+        let moved: Vec<GlobalElementId> = copied
+            .iter()
+            .map(|&(copy, _)| &self.next_frame.retained.records[copy])
+            .filter(|record| {
+                crate::fast::layers::invalidate::offset_read_changed(self, &record.dependencies)
+            })
+            .map(|record| record.id.clone())
+            .collect();
+        if !moved.is_empty() {
+            self.retained_state
+                .subtrees_dirty_next_frame
+                .extend(self.retained_state.subtree_stack.iter().cloned());
+            self.retained_state.subtrees_dirty_next_frame.extend(moved);
+            self.request_animation_frame();
         }
 
         // Its hovers: its own, the copied records', and the gaps' new ones,

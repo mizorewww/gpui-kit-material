@@ -757,4 +757,110 @@ mod copied_beside_gaps {
         assert!(painted(&drawn, 0x107));
         assert_eq!(drawn, redraw(cx));
     }
+
+    /// [`Row`], counting its renders.
+    struct CountedRow {
+        views: Vec<(AnyView, bool)>,
+        renders: std::rc::Rc<std::cell::Cell<usize>>,
+    }
+    impl Render for CountedRow {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.renders.set(self.renders.get() + 1);
+            div()
+                .flex()
+                .children(self.views.iter().map(|(view, cached)| {
+                    if *cached {
+                        view.clone()
+                            .cached(StyleRefinement::default().w(px(24.)).h(px(24.)))
+                            .into_any_element()
+                    } else {
+                        view.clone().into_any_element()
+                    }
+                }))
+        }
+    }
+
+    /// Opens a window of `views` in a [`CountedRow`] and draws it twice,
+    /// returning the count of its renders.
+    fn open_counted(
+        cx: &mut TestAppContext,
+        views: Vec<(AnyView, bool)>,
+    ) -> (&mut VisualTestContext, std::rc::Rc<std::cell::Cell<usize>>) {
+        let renders = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counted = renders.clone();
+        let cx = cx
+            .add_window_view(move |_, _| CountedRow {
+                views,
+                renders: counted,
+            })
+            .1;
+        draw(cx);
+        draw(cx);
+        (cx, renders)
+    }
+
+    // Material patch: a view kept after a gap that read an offset no gap
+    // set leaves the view around them drawn from last frame.
+    #[crate::test]
+    fn an_offset_reader_kept_after_a_gap_leaves_the_view_around_them_spliced(
+        cx: &mut TestAppContext,
+    ) {
+        for cached in [false, true] {
+            let swatch = cx.new(|_| Swatch { value: 1 });
+            let reader = cx.new(|_| Reader {
+                scroll: ScrollHandle::new(),
+            });
+            let (cx, renders) = open_counted(
+                cx,
+                vec![(swatch.clone().into(), false), (reader.into(), cached)],
+            );
+            let before = renders.get();
+            let drawn = draw_after(cx, |_, cx| {
+                swatch.update(cx, |swatch, cx| {
+                    swatch.value = 2;
+                    cx.notify();
+                });
+            });
+            assert!(painted(&drawn, 2));
+            assert!(painted(&drawn, 0x100));
+            assert_eq!(
+                renders.get(),
+                before,
+                "the row was spliced (cached: {cached})"
+            );
+            assert_eq!(drawn, redraw(cx));
+        }
+    }
+
+    // Material patch: a gap that sets an offset a view kept after it read
+    // gives the splice up before it builds the next gap, so the reader shows
+    // the offset on the same frame, as ordinary drawing would.
+    #[crate::test]
+    fn an_offset_set_by_a_gap_rebuilds_a_kept_reader_after_it(cx: &mut TestAppContext) {
+        for cached in [false, true] {
+            let scroll = ScrollHandle::new();
+            let setter = cx.new(|_| Setter {
+                scroll: scroll.clone(),
+                value: 0,
+            });
+            let reader = cx.new(|_| Reader { scroll });
+            let (cx, renders) = open_counted(
+                cx,
+                vec![(setter.clone().into(), false), (reader.into(), cached)],
+            );
+            let before = renders.get();
+            let drawn = draw_after(cx, |_, cx| {
+                setter.update(cx, |setter, cx| {
+                    setter.value = 7;
+                    cx.notify();
+                });
+            });
+            assert!(
+                painted(&drawn, 0x107),
+                "the reader shows the offset set (cached: {cached})"
+            );
+            assert!(renders.get() > before, "the row was built again");
+            assert_eq!(drawn, redraw(cx));
+        }
+    }
 }
