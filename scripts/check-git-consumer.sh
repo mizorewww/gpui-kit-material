@@ -44,7 +44,7 @@ if [ -n "$from_kit_git" ]; then
     exit 1
 fi
 # One Kit, Base and engine: the registry's and the patch's must be one package.
-for package in gpui-base gpui-kit gpui-pre gpui-fast; do
+for package in gpui-base gpui-kit gpui gpui-fast; do
     count=$(grep -cF "name = \"$package\"" "$dir/Cargo.lock" || true)
     if [ "$count" != 1 ]; then
         echo "expected one $package in the lockfile, found $count" >&2

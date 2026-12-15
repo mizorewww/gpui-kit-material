@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/color", "crates/material", "crates/gallery", "crates/gallery-web", "crates/bench"]
-exclude = ["vendor/gpui-kit", "vendor/gpui-pre", "vendor/gpui-pre-web", "vendor/gpui-pre-apple", "vendor/gpui-fast", "vendor/gpui-fast-apple"]
+exclude = ["vendor/gpui-kit", "vendor/gpui", "vendor/gpui_platform_web", "vendor/gpui_platform_apple", "vendor/gpui-fast", "vendor/gpui-fast-apple"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.100"
 repository = "https://github.com/mizorewww/gpui-kit-material"
@@ -15,10 +15,10 @@ gpui-kit-material-color = { path = "crates/color", version = "0.1.1", default-fe
 
 # Kit owns application initialization and the Component layer; GPUI and Base must be
 # shared, so Base is the same release.
-gpui-kit = "0.13.0"
+gpui-kit = "1.0.0"
 # Base supplies presentation capabilities not exposed by Component; Kit selects
 # its engine backend along with the facade's public types.
-gpui-base = "0.13.0"
+gpui-base = "1.0.0"
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -27,10 +27,10 @@ serde_json = "1"
 [profile.dev]
 debug = "line-tables-only"
 
-[profile.dev.package.gpui-pre]
+[profile.dev.package.gpui]
 opt-level = 3
 
-# gpui-fast is the default backend; keep its dev builds as fast as gpui-pre.
+# gpui-fast is the default backend; keep its dev builds as fast as GPUI's.
 [profile.dev.package.gpui-fast]
 opt-level = 3
 
@@ -42,12 +42,12 @@ lto = "fat"
 codegen-units = 1
 
 [patch.crates-io]
-# Kit 0.13.0's source with a manifest that keeps WASM single-threaded by default
+# Kit 1.0.0's source with a manifest that keeps WASM single-threaded by default
 # (vendor/gpui-kit/SOURCE.md); Symbols' `gpui-kit` is this one too.
 gpui-kit = { path = "vendor/gpui-kit" }
 # The engine's remaining local patches, for this workspace (docs/ARCHITECTURE.md).
 gpui-fast = { path = "vendor/gpui-fast" }
 gpui-fast-apple = { path = "vendor/gpui-fast-apple" }
-gpui-pre = { path = "vendor/gpui-pre" }
-gpui-pre-web = { path = "vendor/gpui-pre-web" }
-gpui-pre-apple = { path = "vendor/gpui-pre-apple" }
+gpui = { path = "vendor/gpui" }
+gpui_platform_web = { path = "vendor/gpui_platform_web" }
+gpui_platform_apple = { path = "vendor/gpui_platform_apple" }

@@ -1,10 +1,11 @@
-//! The `gpui-pre` browser backend's IME rules, which only need UTF-16. Its crate is outside this
-//! workspace, so its own tests do not run here. gpui-fast has these rules upstream
-//! (`src/fast/ime_edit.rs`, `src/fast/ime_keys.rs`), with its own tests.
+//! The IME rules of official `gpui`'s browser backend (`gpui_platform_web`), which only
+//! need UTF-16. Its crate is outside this workspace, so its own tests do not run here.
+//! gpui-fast has these rules upstream (`src/fast/ime_edit.rs`, `src/fast/ime_keys.rs`),
+//! with its own tests.
 #![cfg(not(target_family = "wasm"))]
 use core::prelude::v1::test;
 
-#[path = "../../../vendor/gpui-pre-web/src/ime_edit.rs"]
+#[path = "../../../vendor/gpui_platform_web/src/ime_edit.rs"]
 mod pre;
 
 /// What the backend says the edit from `old` to `new` removes and inserts.

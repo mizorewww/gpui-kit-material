@@ -29,7 +29,7 @@
 //! before any of them hears the event in the bubble phase, so that each knows
 //! whether the container keeping the gesture is among them.
 
-use scheduler::Instant;
+use gpui_scheduler::Instant;
 use std::time::Duration;
 
 use crate::{App, IsZero as _, Pixels, Point, ScrollDelta, ScrollEvent, TouchPhase, Window};
@@ -86,7 +86,7 @@ pub(crate) fn begin_dispatch(window: &mut Window, cx: &App, event: &ScrollEvent)
     // a `Moved` of nothing and never `Ended`, and momentum is `Moved` too.
     let (precise, moved) = match event.delta {
         ScrollDelta::Pixels(delta) => (true, !delta.x.is_zero() || !delta.y.is_zero()),
-        ScrollDelta::Lines(_) => (false, false),
+        ScrollDelta::Lines(_) | ScrollDelta::Pages(_) => (false, false),
     };
     let fingers_were_down = latch.fingers_down;
     latch.fingers_down = match event.touch_phase {

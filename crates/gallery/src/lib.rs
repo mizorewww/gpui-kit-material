@@ -1754,7 +1754,14 @@ mod window_tests {
                     gallery.set_tab(tab, cx);
                 })
             });
+            // Settle as a running window does, delivering each frame's callbacks:
+            // a radio group's first layout asks for a window refresh on the next
+            // frame (gpui-base 1.0), which belongs to the page's first frames.
             for _ in 0..6 {
+                cx.update_window(window.into(), |_, window, cx| {
+                    window.simulate_next_frame(cx);
+                })
+                .unwrap();
                 draw(window.into(), cx);
             }
             let rendered = cx.read(|cx| gallery.read(cx).renders.get());

@@ -1,6 +1,6 @@
 //! Tab order through the engine's lazy tab-stop index, against gpui-kit#3612. gpui-fast
 //! 0.1.20 makes a focus handle registered twice one tab stop; the upstream backend
-//! (gpui-pre) still traps reverse Tab on it. Material registers none twice, and its
+//! (official `gpui`) still traps reverse Tab on it. Material registers none twice, and its
 //! roving widgets leave in both directions.
 extern crate gpui_kit as gpui;
 
@@ -45,7 +45,7 @@ impl Render for SharedFocus {
 }
 
 /// The issue's own reproduction, pinned at each backend's behavior: fixed in gpui-fast,
-/// still open in gpui-pre. When gpui-pre fixes it, its branch flips too.
+/// still open in official `gpui`. When `gpui` fixes it, its branch flips too.
 #[gpui::test]
 fn reverse_tab_on_a_shared_focus_handle_follows_the_backend(cx: &mut TestAppContext) {
     let opened = cx.update(|cx| {
@@ -78,7 +78,7 @@ fn reverse_tab_on_a_shared_focus_handle_follows_the_backend(cx: &mut TestAppCont
             assert_eq!(window.find("before").focused(), Some(true));
             assert_ne!(window.focused(cx), Some(focus.clone()));
         } else {
-            // gpui-pre 0.3.16 still traps reverse Tab on the shared handle.
+            // Official `gpui` 0.3.0 still traps reverse Tab on the shared handle.
             assert_eq!(window.find("before").focused(), Some(false));
             assert_eq!(window.focused(cx), Some(focus.clone()));
         }

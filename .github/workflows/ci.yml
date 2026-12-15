@@ -74,9 +74,11 @@ jobs:
       - name: Engine rules as a consumer builds them, and the lazy tab-stop index
         working-directory: gpui-kit-material/crates/consumer-check
         run: |
-          cargo test --locked -p consumer-check -p gpui-pre --lib profiler
+          # Official `gpui` has dev-dependencies, so Cargo tests it only as a workspace
+          # root of its own: from its manifest, with the features consumer-check selects.
+          cargo test --manifest-path ../../vendor/gpui/Cargo.toml --target-dir ../../target/vendored-gpui --features test-support,profiler --lib profiler
           cargo test --locked -p consumer-check -p gpui-fast --features gpui-fast --lib profiler
-          cargo test --locked -p consumer-check -p gpui-pre --lib tab_stop
+          cargo test --manifest-path ../../vendor/gpui/Cargo.toml --target-dir ../../target/vendored-gpui --features test-support,profiler --lib tab_stop
           cargo test --locked -p consumer-check -p gpui-fast --features gpui-fast --lib tab_stop
       # Builds the library beside upstream's gpui-fps against only the patches a
       # consumer needs, so library code cannot start to depend on a workspace-only patch.
@@ -96,8 +98,13 @@ jobs:
       - name: Vendored text regression tests
         if: runner.os == 'macOS'
         run: |
-          cargo test --locked -p gpui-pre-apple --test font_fallback
-          cargo test --locked -p gpui-pre --lib text_system
+          # Official `gpui` and its Apple platform have dev-dependencies: each is tested
+          # from its own manifest (see the engine rules step). `AppleTextSystem` is behind
+          # the Apple platform's `font-kit` feature, which `gpui_platform` enables on macOS.
+          # Outside the workspace its `gpui` would come from crates.io, without the em
+          # metrics patch its test pairs with, so point it at `vendor/gpui` as the workspace does.
+          cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --features font-kit --config "patch.crates-io.gpui.path='vendor/gpui'" --test font_fallback
+          cargo test --manifest-path vendor/gpui/Cargo.toml --target-dir target/vendored-gpui --features test-support --lib text_system
           cargo test --locked -p gpui-kit-material -p gpui-fast --features gpui-kit-material/gpui-fast --lib
           cargo test --locked -p gpui-fast-apple --test font_fallback
 

@@ -4,7 +4,6 @@
 //! As on Android, scrolling the content down hides the bar and scrolling up
 //! shows it again, both through the Visible control.
 use super::prelude::*;
-use gpui::ScrollDelta;
 
 pub static PLAYGROUND: Playground = Playground {
     scenarios: &[
@@ -157,10 +156,9 @@ fn preview(
         .overflow_y_scroll()
         // Down hides the bar, up shows it.
         .on_scroll(move |event, window, cx| {
-            let dy = match event.delta {
-                ScrollDelta::Pixels(delta) => f32::from(delta.y),
-                ScrollDelta::Lines(delta) => delta.y,
-            };
+            // Only the direction matters; at a line height of 1px a line or a
+            // gpui-fast page step keeps its sign, on either backend.
+            let dy = f32::from(event.delta.pixel_delta(px(1.)).y);
             if dy != 0. {
                 show(Value::Bool(dy > 0.), window, cx);
             }
@@ -224,7 +222,7 @@ mod tests {
     use super::super::nav_harness::Harness;
     use super::*;
     use core::prelude::v1::test;
-    use gpui::{Modifiers, ScrollEvent, TestAppContext, point, px};
+    use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point};
 
     #[gpui::test]
     fn every_scenario_renders_the_bar(cx: &mut TestAppContext) {
