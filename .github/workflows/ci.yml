@@ -99,8 +99,9 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           # Official `gpui` and its Apple platform have dev-dependencies: each is tested
-          # from its own manifest (see the engine rules step).
-          cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --test font_fallback
+          # from its own manifest (see the engine rules step). `AppleTextSystem` is behind
+          # the Apple platform's `font-kit` feature, which `gpui_platform` enables on macOS.
+          cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --features font-kit --test font_fallback
           cargo test --manifest-path vendor/gpui/Cargo.toml --target-dir target/vendored-gpui --features test-support --lib text_system
           cargo test --locked -p gpui-kit-material -p gpui-fast --features gpui-kit-material/gpui-fast --lib
           cargo test --locked -p gpui-fast-apple --test font_fallback
