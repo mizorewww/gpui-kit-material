@@ -245,13 +245,15 @@ fn overlays_rows_and_items_announce_names_and_states(cx: &mut TestAppContext) {
     }
 
     // Caller-drawn options are Base's radios in a radio group, the
-    // selection toggled, each with its place in the set.
-    labelled(&all, "radioGroup", "Accent color", &tree);
-    for (position, name) in [(1, "Red"), (2, "Green"), (3, "Blue")] {
+    // selection toggled, each with its place in the set. Since Kit 1.0 Base
+    // follows AccessKit: the place is zero-based and the group carries the
+    // set's size (gpui-kit#4749).
+    let group = labelled(&all, "radioGroup", "Accent color", &tree);
+    assert_eq!(group["size_of_set"], 3, "{group}");
+    for (position, name) in [(0, "Red"), (1, "Green"), (2, "Blue")] {
         let node = labelled(&all, "radioButton", name, &tree);
-        assert_eq!(toggled(node), position == 3, "{node}");
+        assert_eq!(toggled(node), position == 2, "{node}");
         assert_eq!(node["position_in_set"], position, "{node}");
-        assert_eq!(node["size_of_set"], 3, "{node}");
     }
 
     // A drop target is a group named by its caller.

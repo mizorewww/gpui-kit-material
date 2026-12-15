@@ -1,11 +1,11 @@
 # gpui-fast source
 
-`gpui-fast` 0.1.22 as published on crates.io, with the local changes below, recorded by
-`scripts/vendor-gpui-fast.py --published 0.1.22`. `SOURCE.json` records the archive's
+`gpui-fast` 0.1.23 as published on crates.io, with the local changes below, recorded by
+`scripts/vendor-gpui-fast.py --published 0.1.23`. `SOURCE.json` records the archive's
 SHA-256, every upstream file hash and the original and patched hash of each changed
 file. The package-level `Cargo.lock` is not vendored. The other gpui-fast crates
 (`-macos`, `-linux`, `-windows`, `-wgpu`, `-web`, `-platform`, `-macros`) come from
-crates.io 0.1.22 unchanged.
+crates.io 0.1.23 unchanged.
 
 Released in 0.1.15 and no longer patched here: a `measure_all` list measured over later
 frames after a width change (#129, upstream's `src/fast/list_measure.rs`).
@@ -22,13 +22,21 @@ Released in 0.1.19 and no longer patched here: `src/profiler.rs` and
 Released in 0.1.22 and no longer patched here: `src/style.rs`'s tests use `#[test]`
 instead of the unpublished `#[perf]`.
 
+No longer patched since 0.1.23: `src/profiler/hang.rs`'s
+`slow_views_are_journaled_with_their_own_time` runs on the test clock upstream and asserts
+exact timings, so it no longer needs the draw that contains the slow views picked out.
+
 No API is added or changed.
 
 Test harness: `src/svg_renderer.rs` and
 `tests/fonts/` (fonts the package omits), `examples/image/` (a fixture a
-`src/platform.rs` test reads), and `src/profiler/hang.rs`'s
-`slow_views_are_journaled_with_their_own_time`, which takes the draw that contains the
-slow views rather than the last one: a later frame can replay them without the work.
+`src/platform.rs` test reads), `test_fonts/GpuiTestColor.ttf`, `GpuiTestColorV1.ttf` and
+their generator `make_test_color_font.py` (from gpui-fast's `crates/gpui/test_fonts` at tag
+`v0.1.23`, `ed8ed0b1`), which `src/text_system/font_face_info.rs`'s tests read, as they
+read Lilex from `tests/fonts/` instead of the monorepo's `assets/fonts/`, and
+`src/executor.rs`, whose `Send`/`Sync` checks are written out instead of using
+`static_assertions`, a dev-dependency the published package does not declare (declaring
+one would keep Cargo from testing this crate outside its workspace).
 
 Behavior, not yet released upstream: `src/text_system/line_layout.rs`,
 `src/text_system/line_wrapper.rs` hang a space that overflows after content
@@ -36,7 +44,9 @@ instead of starting the next wrapped row with it (`vendor/gpui-pre/hanging-space
 Since 0.1.22 the multi-line truncation that replicates the wrapping walks graphemes, so
 its hanging-space check tests for a `" "` grapheme.
 `src/fast/layers/wheel_latch.rs` (new), `src/elements/div.rs`, `src/elements/list.rs`,
-`src/fast/layers/input.rs`, `src/fast/layers/mod.rs`: nested scroll containers. Every
+`src/fast/layers/input.rs`, `src/fast/layers/mod.rs`: nested scroll containers (0.1.23's
+`fast::page_wheel` scrolls by pages, not by container, so it does not replace this; a page
+step counts as a line step here, a discrete wheel). Every
 container under the pointer moved by the same wheel, so a list inside a scrolling page
 moved with the page. The innermost container the wheel moves now takes the event, and
 the scroll containers around it leave it alone (the event still propagates, so other

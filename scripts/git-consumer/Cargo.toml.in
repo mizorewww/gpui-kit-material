@@ -5,14 +5,14 @@ edition = "2024"
 publish = false
 
 [dependencies]
-gpui-kit = "0.13.0"
+gpui-kit = "1.0.0"
 gpui-kit-material = { git = "@REPO@", rev = "@REV@" }
 
 [patch.crates-io]
 gpui-kit = { git = "@REPO@", rev = "@REV@" }
-gpui-pre = { git = "@REPO@", rev = "@REV@" }
-gpui-pre-apple = { git = "@REPO@", rev = "@REV@" }
-gpui-pre-web = { git = "@REPO@", rev = "@REV@" }
+gpui = { git = "@REPO@", rev = "@REV@" }
+gpui_platform_apple = { git = "@REPO@", rev = "@REV@" }
+gpui_platform_web = { git = "@REPO@", rev = "@REV@" }
 gpui-fast = { git = "@REPO@", rev = "@REV@" }
 
 [workspace]

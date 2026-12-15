@@ -7,7 +7,7 @@ use gpui::{FontRun, PlatformTextSystem, font, px};
 fn registered_non_latin_font_is_used_in_explicit_fallback_cascade() {
     use gpui::{FontFallbacks, TextSystem};
     use std::{borrow::Cow, sync::Arc};
-    let fonts = gpui_apple::AppleTextSystem::new();
+    let fonts = gpui_platform_apple::AppleTextSystem::new();
     fonts.add_fonts(vec![
         Cow::Borrowed(include_bytes!("../../../crates/gallery/fonts/roboto/Roboto-Regular.ttf")),
         Cow::Borrowed(include_bytes!("../../../crates/gallery/fonts/conformance/notosanshebrew/NotoSansHebrew-Regular.ttf")),
@@ -74,7 +74,7 @@ fn registered_non_latin_font_is_used_in_explicit_fallback_cascade() {
 fn adding_a_registered_fallback_rebuilds_cached_cascades() {
     use gpui::FontFallbacks;
     use std::borrow::Cow;
-    let fonts = gpui_apple::AppleTextSystem::new();
+    let fonts = gpui_platform_apple::AppleTextSystem::new();
     fonts
         .add_fonts(vec![Cow::Borrowed(include_bytes!(
             "../../../crates/gallery/fonts/roboto/Roboto-Regular.ttf"
@@ -108,7 +108,7 @@ fn adding_a_registered_fallback_rebuilds_cached_cascades() {
 fn registered_sbix_color_font_retains_its_actual_glyphs() {
     use gpui::FontFallbacks;
     use std::borrow::Cow;
-    let fonts = gpui_apple::AppleTextSystem::new();
+    let fonts = gpui_platform_apple::AppleTextSystem::new();
     fonts.add_fonts(vec![
         Cow::Borrowed(include_bytes!("../../../crates/gallery/fonts/roboto/Roboto-Regular.ttf")),
         Cow::Borrowed(include_bytes!("../../../crates/gallery/fonts/conformance/notocoloremoji/NotoColorEmoji-Probe-sbix.ttf")),
