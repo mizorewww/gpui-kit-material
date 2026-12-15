@@ -33,16 +33,14 @@ API changes.
   or the arrow keys scrolls Kit's scroll areas to show it; read-only and disabled Kit
   inputs keep no undo history. See Kit's 1.0.0 release notes.
 - The consumer patch set (docs/ARCHITECTURE.md) moves to this release's revision
-  (`656affc`) and patches `gpui`, `gpui_platform_apple` and `gpui_platform_web` in place
+  (`ad5f346`) and patches `gpui`, `gpui_platform_apple` and `gpui_platform_web` in place
   of `gpui-pre`, `gpui-pre-apple` and `gpui-pre-web`, with the same engine patches,
   carried over to official GPUI 0.3.0 and `gpui-fast` 0.1.23.
-
-### Known issues
-
-- On `gpui-fast` 0.1.23, notifying a view builds again each view around it whose subtree
-  read a scroll offset (Kit's text inputs and scrollbars read one): the engine no longer
-  draws around such a view from the last frame. Four of the Gallery's view-retention
-  tests fail on it.
+- On `gpui-fast` 0.1.23 as published, notifying a view builds again each view around it
+  whose subtree read a scroll offset (Kit's text inputs and scrollbars read one), so an
+  animation or a wheel step in one view rebuilds the window around it. The vendored
+  `gpui-fast` in the consumer patch set draws such a view from the last frame again,
+  unless a rebuilt view could set an offset a kept view read.
 
 ## gpui-kit-material 0.6.0 (2026-12-07)
 
