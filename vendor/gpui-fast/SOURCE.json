@@ -253,6 +253,10 @@
       "upstream_sha256": "a44fc95ec4454ed9759c2cf096249e018b113ff64ff1b5e6d528457edfc5ed32",
       "local_sha256": "35bddde038f5d953ff7d39f0d7471f2ab74d7154563d106056951e00aaa36162"
     },
+    "src/profiler/hang.rs": {
+      "upstream_sha256": "680d1d4cf2ae6bef9ca376e87a9e50a3e5eb9a9105c3a7bf341878451e5af77f",
+      "local_sha256": "c2407623185dbc5be50bc8e65c3e91b61a2375aa561927d7f6ab7ba2e16e7458"
+    },
     "src/svg_renderer.rs": {
       "upstream_sha256": "9a7b0d86b3133061fe8d5fbf5b9f8cc03843d449a119eb9e201ba3b3f0b7443a",
       "local_sha256": "68e645338f48dc31f30fb84ca645246ed20e28f50895dbf1dd09a816560e9685"

@@ -22,9 +22,13 @@ Released in 0.1.19 and no longer patched here: `src/profiler.rs` and
 Released in 0.1.22 and no longer patched here: `src/style.rs`'s tests use `#[test]`
 instead of the unpublished `#[perf]`.
 
-No longer patched since 0.1.23: `src/profiler/hang.rs`'s
-`slow_views_are_journaled_with_their_own_time` runs on the test clock upstream and asserts
-exact timings, so it no longer needs the draw that contains the slow views picked out.
+Test repair, still needed on 0.1.23: `src/profiler/hang.rs`'s
+`slow_views_are_journaled_with_their_own_time` takes the draw that contains the slow views
+rather than the last one. 0.1.23 runs it on the test clock with exact timings, but
+`add_window_view` already draws the window, so the test's own draw replays the retained
+views without their work and records no layout time; the published 0.1.23 crate fails it
+on its own (`cargo test -p gpui --features profiler,test-support --lib slow_views` at tag
+`v0.1.23`). The exact timing assertions are unchanged.
 
 No API is added or changed.
 
