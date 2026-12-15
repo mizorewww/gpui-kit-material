@@ -321,7 +321,7 @@ into `conformance/reference/`. Figma kit token fixtures (`figma-*.json`) come fr
 ## Vendored engine tests
 
 ```sh
-cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --test font_fallback
+cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --features font-kit --test font_fallback
 cargo test --manifest-path vendor/gpui/Cargo.toml --target-dir target/vendored-gpui --features test-support --lib text_system
 cargo test -p gpui-kit-material -p gpui-fast --features gpui-kit-material/gpui-fast --lib
 cargo test -p gpui-fast-apple --test font_fallback
