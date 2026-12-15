@@ -56,7 +56,7 @@ consumer patch set ([ARCHITECTURE.md](ARCHITECTURE.md#consumer-patch-set)).
 | --- | --- | --- |
 | `gpui-kit` | crates.io 1.0.0 source, unchanged | Its manifest keeps WASM single-threaded by default; published Kit enables `web-threads` by default. |
 | `gpui-fast` | crates.io 0.1.23 | Hanging overflow spaces (`src/text_system/line_layout.rs`, `line_wrapper.rs`), waiting on zed-industries/zed#66644; a wheel over nested scroll containers scrolls only the innermost one it moves, for the gesture (`src/fast/layers/wheel_latch.rs`); a view whose subtree read a scroll offset is drawn around its notified views again (`src/fast/splice.rs`), which 0.1.23 stopped doing; test-harness repairs. |
-| `gpui-fast-apple` | crates.io 0.1.23 | Its `font_fallback` regression test with the Gallery's fonts; no runtime change. |
+| `gpui-fast-apple` | crates.io 0.1.23 | Fonts without an `m` and cascades rebuilt after `add_fonts`, which 0.1.23 lost when it rebuilt its text system (#111, #112 were released in 0.1.14); its `font_fallback` regression test with the Gallery's fonts. |
 | `gpui` (official) | crates.io 0.3.0 | Hanging overflow spaces and a `measure_all` list's measurement after a width change (`vendor/gpui/list-width-remeasure-patch.md`, released in gpui-fast 0.1.15 as #129), and the `em` metrics that gpui-fast has upstream, for the upstream backend, which has no PR channel of its own; test-harness repairs. Carried over unchanged from `gpui-pre` 0.3.16, which had the same files. |
 | `gpui_platform_apple`, `gpui_platform_web` | crates.io 0.3.0 | Fallback fonts, and the browser IME, for the upstream backend; gpui-fast 0.1.14 has them upstream. Carried over from `gpui-pre-apple` and `gpui-pre-web` 0.3.16. |
 

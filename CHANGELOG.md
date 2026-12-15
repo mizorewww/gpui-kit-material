@@ -41,6 +41,10 @@ API changes.
   animation or a wheel step in one view rebuilds the window around it. The vendored
   `gpui-fast` in the consumer patch set draws such a view from the last frame again,
   unless a rebuilt view could set an offset a kept view read.
+- On macOS with the `gpui-fast` feature, `gpui-fast-apple` 0.1.23 as published again
+  refuses fonts without an `m` glyph (most fonts for scripts other than Latin) and keeps a
+  cascade that names a fallback font added later without it. The workspace's vendored
+  `gpui-fast-apple` restores both for the Gallery; it is not in the consumer patch set.
 
 ## gpui-kit-material 0.6.0 (2026-12-07)
 
