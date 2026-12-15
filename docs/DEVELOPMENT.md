@@ -321,7 +321,7 @@ into `conformance/reference/`. Figma kit token fixtures (`figma-*.json`) come fr
 ## Vendored engine tests
 
 ```sh
-cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --features font-kit --test font_fallback
+cargo test --manifest-path vendor/gpui_platform_apple/Cargo.toml --target-dir target/vendored-gpui --features font-kit --config "patch.crates-io.gpui.path='vendor/gpui'" --test font_fallback
 cargo test --manifest-path vendor/gpui/Cargo.toml --target-dir target/vendored-gpui --features test-support --lib text_system
 cargo test -p gpui-kit-material -p gpui-fast --features gpui-kit-material/gpui-fast --lib
 cargo test -p gpui-fast-apple --test font_fallback
@@ -329,4 +329,6 @@ cargo test -p gpui-fast-apple --test font_fallback
 
 Official `gpui` and `gpui_platform_apple` declare dev-dependencies, so Cargo tests them only
 from their own manifests, outside this workspace; each writes a `Cargo.lock` beside it,
-which `.gitignore` leaves out.
+which `.gitignore` leaves out. The Apple test gets the workspace's `vendor/gpui` through `--config`
+(paths there are relative to the current directory, so run it from the repository root):
+its em-metrics check needs that crate's patch, which the published `gpui` lacks.
