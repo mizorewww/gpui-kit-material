@@ -1,6 +1,6 @@
 [package]
 name = "gpui-kit"
-version = "1.0.0"
+version = "1.1.0"
 description = "GPUI Kit: one dependency for building desktop applications with GPUI, GPUI Base, GPUI Component and default assets."
 keywords = ["desktop", "gpui", "shadcn", "ui", "uikit"]
 categories = ["gui"]
@@ -50,8 +50,18 @@ assets = ["dep:gpui-kit-assets", "gpui-kit-assets/bundled"]
 test-support = ["gpui?/test-support", "gpui_platform?/test-support", "gpui-base/test-support", "gpui-component?/test-support", "gpui-fast?/test-support", "gpui-fast-platform?/test-support"]
 # `gpui_kit::driver`: drive the application's real windows in-process from a
 # script or a local socket (input, screenshots, recordings) for verification.
-# It starts only in debug builds and only when `GPUI_KIT_DRIVER` is set.
-driver = ["test-support", "dep:anyhow", "dep:image", "dep:serde_json", "dep:smol", "dep:objc2", "dep:objc2-app-kit"]
+# It starts only in debug builds, unless `driver-in-release` is enabled, and
+# only when `GPUI_KIT_DRIVER` is set.
+driver = ["test-support", "dep:anyhow", "dep:image", "dep:serde_json", "dep:smol", "dep:objc2", "dep:objc2-app-kit", "dep:windows"]
+# Lets the driver start in builds without debug assertions. Any process run by
+# the same user can then take full control of the application by setting
+# `GPUI_KIT_DRIVER` or connecting to its socket, so enable it only in builds
+# distributed internally to trusted machines. It is separate from `driver` so
+# that `driver` reaching a release build through feature unification is still
+# refused; turning it on must be a deliberate choice.
+driver-in-release = ["driver"]
+# Enable Subsecond on the selected engine for debug builds under dx serve.
+hot-reload = ["gpui?/hot-reload", "gpui-fast?/hot-reload"]
 # Frame-event instrumentation remains opt-in for performance builds.
 profiler = ["gpui?/profiler", "gpui-fast?/profiler"]
 inspector = ["gpui?/inspector", "gpui-base/inspector", "gpui-component?/inspector", "gpui-fast?/inspector"]
@@ -105,10 +115,10 @@ tree-sitter-zig = ["component", "gpui-component/tree-sitter-zig"]
 [dependencies]
 gpui_macros = { package = "gpui-pre-macros", version = "=0.3.16" }
 gpui = { version = "=0.3.0", optional = true }
-gpui-fast = { package = "gpui-fast", version = "0.1.23", optional = true }
-gpui-base = { version = "1.0.0", default-features = false }
-gpui-component = { version = "1.0.0", default-features = false, optional = true }
-gpui-kit-assets = { version = "1.0.0", default-features = false, optional = true }
+gpui-fast = { package = "gpui-fast", version = "0.1.24", optional = true }
+gpui-base = { version = "1.1.0", default-features = false }
+gpui-component = { version = "1.1.0", default-features = false, optional = true }
+gpui-kit-assets = { version = "1.1.0", default-features = false, optional = true }
 anyhow = { version = "1", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 serde_json = { version = "1", optional = true }
@@ -118,19 +128,23 @@ smol = { version = "2", optional = true }
 objc2 = { version = "0.6", optional = true }
 objc2-app-kit = { version = "0.3", optional = true, features = ["NSApplication", "NSResponder", "NSRunningApplication"] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+# The named pipe the driver serves on Windows, restricted to the current user.
+windows = { features = ["Wdk", "Wdk_System", "Wdk_System_SystemServices", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"], version = "0.62", optional = true }
+
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
 gpui_platform = { package = "gpui_platform", version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
-gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.23", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
+gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.24", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 gpui_platform = { package = "gpui_platform", version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
 gpui_web = { package = "gpui_platform_web", version = "=0.3.0", default-features = false, optional = true }
-gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.23", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
-gpui-fast-web = { package = "gpui-fast-web", version = "0.1.23", default-features = false, optional = true }
+gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.24", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
+gpui-fast-web = { package = "gpui-fast-web", version = "0.1.24", default-features = false, optional = true }
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", features = ["test-support"] }
-gpui-fast = { package = "gpui-fast", version = "0.1.23", features = ["test-support"] }
+gpui-fast = { package = "gpui-fast", version = "0.1.24", features = ["test-support"] }
 jiff = "1.0"
 lsp-types = { version = "0.97.0", features = ["proposed"] }
 serde_json = { version = "1" }

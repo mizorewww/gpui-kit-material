@@ -1,15 +1,15 @@
 {
   "package": "gpui-fast-apple",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "repository": "https://github.com/longbridge/gpui-fast",
-  "archive_url": "https://static.crates.io/crates/gpui-fast-apple/gpui-fast-apple-0.1.23.crate",
-  "archive_sha256": "f02857bf7e02597504f9439e4c2ee462140eccd5a30cbfcb4cdfff572373286e",
-  "source": "the published crates.io 0.1.23 archive, its checksum checked against the index, by scripts/vendor-gpui-fast.py",
+  "archive_url": "https://static.crates.io/crates/gpui-fast-apple/gpui-fast-apple-0.1.24.crate",
+  "archive_sha256": "2b5d220867f350a7c9c2360efb2029d02e5e0db20dacd6a8581e2e839a74c63b",
+  "source": "the published crates.io 0.1.24 archive, its checksum checked against the index, by scripts/vendor-gpui-fast.py",
   "upstream_files_sha256": {
-    "Cargo.toml": "24514b5d7cb2679285cba1294337b57de1798decf5b7ff9cfef5c524c10404df",
-    "Cargo.toml.orig": "f26f01e360cddc4fabe3091df0a5661c819c62cdf5a431f3d68a21441301f70d",
+    "Cargo.toml": "f823e6bab068c4f7fef07ab4b142d6474a3b5dc0a17ac51139c9c90c2efca6ab",
+    "Cargo.toml.orig": "c33a9f8758349d597981b059c773b2c1ec71590fa8e274dab54c87b3dbd3bcbc",
     "LICENSE": "5f78a733701db49b73da93addad8cb74f816f3789ef30c3c0e959e943ecd99b4",
-    "README.md": "3efb447e224dadb8420a3b35fc3314425bf005cdb08ec3e128c7a52fc4a83084",
+    "README.md": "35a2413554e34b0b4f9e6d58ab397db4dff4e9136f6fc287fcc61bc6ba83c3d8",
     "build.rs": "b2465901f0fa36248826128eb978fbf7edc8b3cb775edf9d0560551e03ff1865",
     "src/dispatcher.rs": "21ec54613d48cd3c419f2f694f75460d1019491c2406a7ed4dfa3374c84824cf",
     "src/display_link.rs": "f8baebea6e89f1081f2974e0494ef8ae9f373f0e32330a448ee944b30b01da0d",
@@ -37,16 +37,16 @@
     "src/open_type.rs": "203453a936021a18f29211b5bb6a9a67089b2465391f60e70f3d2eef713f2ec8",
     "src/process_info.rs": "533288f7707bfeaeea53f753d25c7af676235ebff57910bb79331f68492be139",
     "src/shaders.metal": "c28f01b4ee880b58718e6c46b46a7e343c194523da2db15c76049ed622af42f3",
-    "src/text_system.rs": "fea03297bce8c8f7369763d2afdc6843197b3b925ef43a3193e5fda8f0f2359b"
+    "src/text_system.rs": "105e5cd79ae9ad6f5b04d7312e24ea43a9c3f7a4a8a0d1eb116978e9d985bc9b"
   },
   "modified_files": {
     "Cargo.toml": {
-      "upstream_sha256": "24514b5d7cb2679285cba1294337b57de1798decf5b7ff9cfef5c524c10404df",
-      "local_sha256": "f833f509b62d55651a5530903cffa4296e6fbef01683ddd3f7776868036db581"
+      "upstream_sha256": "f823e6bab068c4f7fef07ab4b142d6474a3b5dc0a17ac51139c9c90c2efca6ab",
+      "local_sha256": "6f814a8ed75999a5c409f3f72e3a455b248d5865213f2aa81502e5af4f5d1506"
     },
     "src/text_system.rs": {
-      "upstream_sha256": "fea03297bce8c8f7369763d2afdc6843197b3b925ef43a3193e5fda8f0f2359b",
-      "local_sha256": "eb9aee69cdef075eb8bbe51032f1a2e1eca5411585e09d9efd5d81eb0b5dac3b"
+      "upstream_sha256": "105e5cd79ae9ad6f5b04d7312e24ea43a9c3f7a4a8a0d1eb116978e9d985bc9b",
+      "local_sha256": "59b507c43df281ceafb2ba248a5532a4108dbc5811d7abbcd962a7c46eb2ac4a"
     }
   },
   "added_files": {

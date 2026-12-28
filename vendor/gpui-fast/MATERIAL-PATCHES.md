@@ -1,11 +1,11 @@
 # gpui-fast source
 
-`gpui-fast` 0.1.23 as published on crates.io, with the local changes below, recorded by
-`scripts/vendor-gpui-fast.py --published 0.1.23`. `SOURCE.json` records the archive's
+`gpui-fast` 0.1.24 as published on crates.io, with the local changes below, recorded by
+`scripts/vendor-gpui-fast.py --published 0.1.24`. `SOURCE.json` records the archive's
 SHA-256, every upstream file hash and the original and patched hash of each changed
 file. The package-level `Cargo.lock` is not vendored. The other gpui-fast crates
 (`-macos`, `-linux`, `-windows`, `-wgpu`, `-web`, `-platform`, `-macros`) come from
-crates.io 0.1.23 unchanged.
+crates.io 0.1.24 unchanged.
 
 Released in 0.1.15 and no longer patched here: a `measure_all` list measured over later
 frames after a width change (#129, upstream's `src/fast/list_measure.rs`).
@@ -22,7 +22,15 @@ Released in 0.1.19 and no longer patched here: `src/profiler.rs` and
 Released in 0.1.22 and no longer patched here: `src/style.rs`'s tests use `#[test]`
 instead of the unpublished `#[perf]`.
 
-Test repair, still needed on 0.1.23: `src/profiler/hang.rs`'s
+Released in 0.1.24 and no longer patched here: splicing around views that read a scroll
+offset (`src/fast/splice.rs`). 0.1.24 draws a view from last frame around its rebuilt
+views when the offsets the kept parts read are unchanged, and checks them again after
+each gap, retrying through ordinary drawing if a gap moved one; the two tests this
+workspace added for it (`an_offset_reader_kept_after_a_gap_leaves_the_view_around_them_spliced`,
+`an_offset_set_by_a_gap_rebuilds_a_kept_reader_after_it`) pass on its code unchanged, and
+its own tests cover both cases.
+
+Test repair, still needed on 0.1.24: `src/profiler/hang.rs`'s
 `slow_views_are_journaled_with_their_own_time` takes the draw that contains the slow views
 rather than the last one. 0.1.23 runs it on the test clock with exact timings, but
 `add_window_view` already draws the window, so the test's own draw replays the retained
@@ -36,7 +44,7 @@ Test harness: `src/svg_renderer.rs` and
 `tests/fonts/` (fonts the package omits), `examples/image/` (a fixture a
 `src/platform.rs` test reads), `test_fonts/GpuiTestColor.ttf`, `GpuiTestColorV1.ttf` and
 their generator `make_test_color_font.py` (from gpui-fast's `crates/gpui/test_fonts` at tag
-`v0.1.23`, `ed8ed0b1`), which `src/text_system/font_face_info.rs`'s tests read, as they
+`v0.1.23`, `ed8ed0b1`; 0.1.24's package still omits them), which `src/text_system/font_face_info.rs`'s tests read, as they
 read Lilex from `tests/fonts/` instead of the monorepo's `assets/fonts/`, and
 `src/executor.rs`, whose `Send`/`Sync` checks are written out instead of using
 `static_assertions`, a dev-dependency the published package does not declare (declaring
@@ -64,26 +72,11 @@ themselves in the capture phase, so a container knows whether the one keeping th
 gesture is among them. A container scrolling on one axis takes only a wheel going mainly
 along it; one going mainly across it (a vertical swipe over a horizontal strip, even with
 a little sideways movement) moves it as before without taking the event, so the page
-scrolls too. Tests: `src/fast/tests/wheel_latch.rs`. The upstream backend (`gpui-pre`) keeps
+scrolls too. Tests: `src/fast/tests/wheel_latch.rs`. Three of 0.1.24's tests in
+`src/fast/tests/layers_lists.rs` (`a_reparented_list_scrolled_by_the_wheel_draws_its_new_rows`,
+`wheel_after_nested_registration_expires`, `a_nested_list_wheel_handler_repaints_a_sibling_scroll_layer`)
+wheel a page until a list inside it comes under the pointer and expect the next event of
+that burst to move the list; here the burst stays the page's, so each advances the test
+clock by `LATCH_IDLE` first, which makes that wheel a new gesture. Their assertions are
+unchanged. The upstream backend (`gpui-pre`) keeps
 upstream's wheel behavior.
-
-`src/fast/splice.rs` (with tests in `src/fast/tests/splice.rs`): splicing around views
-that read a scroll offset. 0.1.23 draws a view from last frame around its rebuilt
-("gap") views only if nothing in the whole subtree read an offset, because a rebuilt gap
-can set an offset after the gaps were chosen. That covers the gaps themselves and every
-kept sibling, so a view holding any scroll container, text input or scrollbar was built
-again whenever anything in it was notified: in the Gallery, every frame of a preview
-animation and every wheel step rebuilt the Gallery, its content view and the lead row.
-Here the splice is refused only where ordinary drawing could see a gap's write: the
-view's own elements read an offset; a kept view after a gap (in drawing order) read an
-offset, and it is or holds a cached view with a cached gap before it (cached views are
-built at prepaint, after the splice lays the gaps out). Before each gap is built, the
-kept readers before it are checked again, and the splice gives way to ordinary drawing,
-the gaps built so far handed over, if a gap set what one read. Kept views before every
-gap are reused before any gap is built in ordinary drawing too. As `reuse_retained_paint`
-does for a reused view, the splice's paint marks a kept view whose offset moved since
-for the next frame and asks for that frame (a read at paint time, or a plain gap's
-prepaint-time write to an offset a later cached view read at render time, is shown one
-frame later, as a paint read is upstream). Upstream's offset tests in
-`copied_beside_gaps` pass unchanged; `an_offset_reader_kept_after_a_gap_leaves_the_view_around_them_spliced`
-fails without the patch.

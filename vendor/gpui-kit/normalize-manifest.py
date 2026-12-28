@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce the local manifest from the released, unmodified Kit checkout (tag v1.0.0)."""
+"""Reproduce the local manifest from the released, unmodified Kit checkout (tag v1.1.0)."""
 import hashlib
 import difflib
 import json
@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tomllib
 
-REVISION = '9c586e3a6ee147841a75aed97a33dcc8f47a870f'
+REVISION = '69b14e8f8481e4e675b179c38dfff33e29b304f5'
 REPOSITORY = 'https://github.com/longbridge/gpui-kit'
 source = Path(sys.argv[1]).resolve()
 destination = Path(__file__).resolve().parent
@@ -51,8 +51,10 @@ manifest = original.replace('edition.workspace = true', f'edition = {value(works
 lints = '\n'.join(f'{name} = {value(setting)}' for name, setting in workspace['lints']['clippy'].items())
 manifest = manifest.replace('[lints]\nworkspace = true', '[lints.clippy]\n' + lints)
 manifest = re.sub(r'^([\w-]+)\.workspace = true$', lambda match: f'{match[1]} = {value(dependency(match[1]))}', manifest, flags=re.M)
-manifest = re.sub(r'^([\w-]+) = (\{ workspace = true[^\n]*\})$',
-    lambda match: f'{match[1]} = {value(dependency(match[1], tomllib.loads("entry = " + match[2])["entry"]))}', manifest, flags=re.M)
+# An inline table may span lines (1.1.0's Windows `windows` entry); Cargo accepts that,
+# and its whitespace is collapsed before it is parsed.
+manifest = re.sub(r'^([\w-]+) = (\{ workspace = true(?:[^{}]|\[[^\]]*\])*?\})$',
+    lambda match: f'{match[1]} = {value(dependency(match[1], tomllib.loads("entry = " + re.sub(r"\s+", " ", match[2]))["entry"]))}', manifest, flags=re.M)
 manifest = manifest.replace(
     '[target.\'cfg(not(any(target_os = "ios", target_os = "android")))\'.dependencies]',
     '[target.\'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))\'.dependencies]')

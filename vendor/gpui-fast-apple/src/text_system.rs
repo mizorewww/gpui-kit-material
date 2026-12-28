@@ -395,9 +395,6 @@ impl AppleTextSystemState {
             let full_name = native_font.get_string_by_name_key(CTFontNameSpecifier::Full);
             let postscript_name =
                 native_font.get_string_by_name_key(CTFontNameSpecifier::PostScript);
-            // A valid non-Latin font need not contain 'm': gpui-fast measures
-            // `em` through fallback shaping when the font has no 'm' glyph.
-
             // We've seen a number of panics in production caused by calling font.properties()
             // which unwraps a downcast to CFNumber. This is an attempt to avoid the panic,
             // and to try and identify the incalcitrant font.
