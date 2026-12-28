@@ -7,6 +7,37 @@ commit messages.
 
 Nothing yet.
 
+## gpui-kit-material 0.7.1 (2026-12-28)
+
+`gpui-kit-material` 0.7.1 follows `gpui-kit` 1.1.0 (with `gpui-base` 1.1.0, official
+`gpui` 0.3.0 and `gpui-fast` 0.1.24) and `gpui-material-symbols` 0.6.1, and requires
+`gpui-kit-material-color` 0.1.1 (unchanged, so not released again). Kit 1.1 has no
+breaking changes for 1.0 code, and no Material API changes.
+
+### Changed
+
+- Depend on `gpui-kit` and `gpui-base` 1.1.0 and `gpui-material-symbols` 0.6.1. Use
+  `gpui-kit = "1.1.0"` in your application so that one Kit, GPUI and icon set resolve.
+- With the `gpui-fast` feature, `gpui-fast` is pinned to `=0.1.24`, the release Kit 1.1.0
+  names.
+- `SNACKBAR_PRIORITY` is now `gpui_base::TOP_PRIORITY`, and Material's tooltips draw one
+  above it. GPUI Base 1.1 draws each dialog layer at a thousand above the last (the first
+  at 1010), so the snackbar's former layer (99) and the tooltip's (200) went under any
+  open dialog. The snackbar now draws where Kit draws its toasts: above every dialog and
+  every menu, below tooltips. A menu open where a snackbar shows now draws under it.
+- Kit 1.1 behavior around Material's components: a plain GPUI Base `Dialog` confirms on
+  an Enter that no focused control took (`MaterialDialog`'s confirm handler still ignores
+  it, so Enter never dismisses one), and Kit's notifications and the popups opened in a
+  dialog stay above it. See Kit's 1.1.0 release notes.
+- The consumer patch set (docs/ARCHITECTURE.md) moves to this release's revision
+  (`d751b5b`), on Kit 1.1.0 and `gpui-fast` 0.1.24. `gpui-fast` 0.1.24 draws a view whose
+  subtree read a scroll offset around its notified views itself, so the patch set no
+  longer changes that; it keeps the hanging spaces and the nested scroll containers'
+  wheel.
+- On macOS with the `gpui-fast` feature, `gpui-fast-apple` 0.1.24 loads fonts without an
+  `m` glyph again. It still keeps a cascade that names a fallback font added later
+  without it; the workspace's vendored `gpui-fast-apple` restores that for the Gallery.
+
 ## gpui-kit-material 0.7.0 (2026-12-15)
 
 `gpui-kit-material` 0.7.0 follows `gpui-kit` 1.0.0 (with `gpui-base` 1.0.0, official
