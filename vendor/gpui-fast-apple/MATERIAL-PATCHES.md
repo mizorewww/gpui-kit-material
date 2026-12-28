@@ -1,7 +1,7 @@
 # gpui-fast-apple source
 
-gpui-fast-apple 0.1.23 as published on crates.io, with the local changes below, recorded by
-`scripts/vendor-gpui-fast.py --published 0.1.23`. `SOURCE.json` records the archive's
+gpui-fast-apple 0.1.25 as published on crates.io, with the local changes below, recorded by
+`scripts/vendor-gpui-fast.py --published 0.1.25`. `SOURCE.json` records the archive's
 SHA-256, every upstream file hash and the original and patched hash of each changed
 file. The package-level `Cargo.lock` is not vendored.
 
@@ -9,12 +9,10 @@ Released in 0.1.14 (#111, #112, #119). 0.1.23 rebuilt its text system on Zed's n
 one and kept two of them: application fonts in the cascade from their own descriptors
 (`AddedFace` in `src/open_type.rs`) and color glyphs found from the font's tables, which
 the Gallery's conformance emoji font (`NotoColorEmoji-Probe-sbix.ttf`) needs. It lost
-the other two, which are patched here again (the published 0.1.23 fails its own
-`fast::text_system` test `fonts_without_an_m_load_and_lay_out_their_script`):
+the other two. 0.1.24 loads fonts without an `m` glyph again (most fonts for scripts other
+than Latin, and Noto Emoji; `load_family` no longer skips them), so that patch is
+dropped. The other is patched here still:
 
-- `src/text_system.rs`, `load_family`: fonts without an `m` glyph load again (most
-  fonts for scripts other than Latin, and Noto Emoji). gpui-fast measures `em` through
-  fallback shaping since 0.1.14, so nothing needs the `m`.
 - `src/text_system.rs`, `add_fonts`: fonts chosen for requests with fallbacks are
   forgotten when fonts are added, so their next request builds a cascade that holds a
   font only now added. They get new font IDs; the old IDs stay valid for lines already

@@ -41,7 +41,7 @@ Minimum Rust: **1.100**.
 
 ```toml
 [dependencies]
-gpui-kit = "1.0.0"
+gpui-kit = "1.2.0"
 gpui-kit-material = "0.7"
 ```
 
@@ -58,7 +58,7 @@ The library draws on official GPUI (`gpui` 0.3.0, Kit's default backend) unless 
 its `gpui-fast` feature or Kit's, so a `[patch]` of `gpui` in your workspace applies to it too. The
 [crate README](crates/material/README.md#features) lists every feature.
 
-**WebAssembly:** published Kit 1.0.0 builds its web platform with threads (its default
+**WebAssembly:** published Kit 1.2.0 builds its web platform with threads (its default
 `web-threads` feature, which this library's Kit dependency keeps on), which needs
 the nightly toolchain named in Kit's
 [WebAssembly guide](https://github.com/longbridge/gpui-kit/blob/main/website/docs/webassembly.md).
