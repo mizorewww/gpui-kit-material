@@ -1,11 +1,11 @@
 # gpui-fast source
 
-`gpui-fast` 0.1.24 as published on crates.io, with the local changes below, recorded by
-`scripts/vendor-gpui-fast.py --published 0.1.24`. `SOURCE.json` records the archive's
+`gpui-fast` 0.1.25 as published on crates.io, with the local changes below, recorded by
+`scripts/vendor-gpui-fast.py --published 0.1.25`. `SOURCE.json` records the archive's
 SHA-256, every upstream file hash and the original and patched hash of each changed
 file. The package-level `Cargo.lock` is not vendored. The other gpui-fast crates
 (`-macos`, `-linux`, `-windows`, `-wgpu`, `-web`, `-platform`, `-macros`) come from
-crates.io 0.1.24 unchanged.
+crates.io 0.1.25 unchanged.
 
 Released in 0.1.15 and no longer patched here: a `measure_all` list measured over later
 frames after a width change (#129, upstream's `src/fast/list_measure.rs`).
@@ -30,7 +30,7 @@ workspace added for it (`an_offset_reader_kept_after_a_gap_leaves_the_view_aroun
 `an_offset_set_by_a_gap_rebuilds_a_kept_reader_after_it`) pass on its code unchanged, and
 its own tests cover both cases.
 
-Test repair, still needed on 0.1.24: `src/profiler/hang.rs`'s
+Test repair, still needed on 0.1.25: `src/profiler/hang.rs`'s
 `slow_views_are_journaled_with_their_own_time` takes the draw that contains the slow views
 rather than the last one. 0.1.23 runs it on the test clock with exact timings, but
 `add_window_view` already draws the window, so the test's own draw replays the retained
@@ -44,7 +44,7 @@ Test harness: `src/svg_renderer.rs` and
 `tests/fonts/` (fonts the package omits), `examples/image/` (a fixture a
 `src/platform.rs` test reads), `test_fonts/GpuiTestColor.ttf`, `GpuiTestColorV1.ttf` and
 their generator `make_test_color_font.py` (from gpui-fast's `crates/gpui/test_fonts` at tag
-`v0.1.23`, `ed8ed0b1`; 0.1.24's package still omits them), which `src/text_system/font_face_info.rs`'s tests read, as they
+`v0.1.23`, `ed8ed0b1`; 0.1.25's package still omits them), which `src/text_system/font_face_info.rs`'s tests read, as they
 read Lilex from `tests/fonts/` instead of the monorepo's `assets/fonts/`, and
 `src/executor.rs`, whose `Send`/`Sync` checks are written out instead of using
 `static_assertions`, a dev-dependency the published package does not declare (declaring

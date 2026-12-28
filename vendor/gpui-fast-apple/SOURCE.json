@@ -1,15 +1,15 @@
 {
   "package": "gpui-fast-apple",
-  "version": "0.1.24",
+  "version": "0.1.25",
   "repository": "https://github.com/longbridge/gpui-fast",
-  "archive_url": "https://static.crates.io/crates/gpui-fast-apple/gpui-fast-apple-0.1.24.crate",
-  "archive_sha256": "2b5d220867f350a7c9c2360efb2029d02e5e0db20dacd6a8581e2e839a74c63b",
-  "source": "the published crates.io 0.1.24 archive, its checksum checked against the index, by scripts/vendor-gpui-fast.py",
+  "archive_url": "https://static.crates.io/crates/gpui-fast-apple/gpui-fast-apple-0.1.25.crate",
+  "archive_sha256": "e9b2940649e2f73f0df13d6fd3be6e308b392656b9dc79e7653d297fb2e687de",
+  "source": "the published crates.io 0.1.25 archive, its checksum checked against the index, by scripts/vendor-gpui-fast.py",
   "upstream_files_sha256": {
-    "Cargo.toml": "f823e6bab068c4f7fef07ab4b142d6474a3b5dc0a17ac51139c9c90c2efca6ab",
-    "Cargo.toml.orig": "c33a9f8758349d597981b059c773b2c1ec71590fa8e274dab54c87b3dbd3bcbc",
+    "Cargo.toml": "f337695f459fe9b0b422e6a14681a3c0053aae6bbd6a739b73144593dd485983",
+    "Cargo.toml.orig": "60f64241ca6a5b4e16b69521774c02ecb4f13d99022128bd8103d5a03bbbe022",
     "LICENSE": "5f78a733701db49b73da93addad8cb74f816f3789ef30c3c0e959e943ecd99b4",
-    "README.md": "35a2413554e34b0b4f9e6d58ab397db4dff4e9136f6fc287fcc61bc6ba83c3d8",
+    "README.md": "eccc75e48cb72c9cbc92eadb110ba71dfa62db9ba62d858f525b5bd6090ecf1a",
     "build.rs": "b2465901f0fa36248826128eb978fbf7edc8b3cb775edf9d0560551e03ff1865",
     "src/dispatcher.rs": "21ec54613d48cd3c419f2f694f75460d1019491c2406a7ed4dfa3374c84824cf",
     "src/display_link.rs": "f8baebea6e89f1081f2974e0494ef8ae9f373f0e32330a448ee944b30b01da0d",
@@ -41,8 +41,8 @@
   },
   "modified_files": {
     "Cargo.toml": {
-      "upstream_sha256": "f823e6bab068c4f7fef07ab4b142d6474a3b5dc0a17ac51139c9c90c2efca6ab",
-      "local_sha256": "6f814a8ed75999a5c409f3f72e3a455b248d5865213f2aa81502e5af4f5d1506"
+      "upstream_sha256": "f337695f459fe9b0b422e6a14681a3c0053aae6bbd6a739b73144593dd485983",
+      "local_sha256": "c47180c08e0bc0dfb80734751e6eb9d613095306d29899cadcd18f94a76bf974"
     },
     "src/text_system.rs": {
       "upstream_sha256": "105e5cd79ae9ad6f5b04d7312e24ea43a9c3f7a4a8a0d1eb116978e9d985bc9b",

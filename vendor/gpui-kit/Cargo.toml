@@ -1,6 +1,6 @@
 [package]
 name = "gpui-kit"
-version = "1.1.0"
+version = "1.2.0"
 description = "GPUI Kit: one dependency for building desktop applications with GPUI, GPUI Base, GPUI Component and default assets."
 keywords = ["desktop", "gpui", "shadcn", "ui", "uikit"]
 categories = ["gui"]
@@ -115,10 +115,10 @@ tree-sitter-zig = ["component", "gpui-component/tree-sitter-zig"]
 [dependencies]
 gpui_macros = { package = "gpui-pre-macros", version = "=0.3.16" }
 gpui = { version = "=0.3.0", optional = true }
-gpui-fast = { package = "gpui-fast", version = "0.1.24", optional = true }
-gpui-base = { version = "1.1.0", default-features = false }
-gpui-component = { version = "1.1.0", default-features = false, optional = true }
-gpui-kit-assets = { version = "1.1.0", default-features = false, optional = true }
+gpui-fast = { package = "gpui-fast", version = "0.1.25", optional = true }
+gpui-base = { version = "1.2.0", default-features = false }
+gpui-component = { version = "1.2.0", default-features = false, optional = true }
+gpui-kit-assets = { version = "1.2.0", default-features = false, optional = true }
 anyhow = { version = "1", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 serde_json = { version = "1", optional = true }
@@ -134,17 +134,17 @@ windows = { features = ["Wdk", "Wdk_System", "Wdk_System_SystemServices", "Win32
 
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
 gpui_platform = { package = "gpui_platform", version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
-gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.24", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
+gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.25", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 gpui_platform = { package = "gpui_platform", version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
 gpui_web = { package = "gpui_platform_web", version = "=0.3.0", default-features = false, optional = true }
-gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.24", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
-gpui-fast-web = { package = "gpui-fast-web", version = "0.1.24", default-features = false, optional = true }
+gpui-fast-platform = { package = "gpui-fast-platform", version = "0.1.25", default-features = false, features = ["font-kit", "wayland", "runtime_shaders"], optional = true }
+gpui-fast-web = { package = "gpui-fast-web", version = "0.1.25", default-features = false, optional = true }
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", features = ["test-support"] }
-gpui-fast = { package = "gpui-fast", version = "0.1.24", features = ["test-support"] }
+gpui-fast = { package = "gpui-fast", version = "0.1.25", features = ["test-support"] }
 jiff = "1.0"
 lsp-types = { version = "0.97.0", features = ["proposed"] }
 serde_json = { version = "1" }

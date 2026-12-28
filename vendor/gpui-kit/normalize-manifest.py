@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce the local manifest from the released, unmodified Kit checkout (tag v1.1.0)."""
+"""Reproduce the local manifest from the released, unmodified Kit checkout (tag v1.2.0)."""
 import hashlib
 import difflib
 import json
@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tomllib
 
-REVISION = '69b14e8f8481e4e675b179c38dfff33e29b304f5'
+REVISION = '418ca9386eed10fc33e1d2bf778fb987180366b5'
 REPOSITORY = 'https://github.com/longbridge/gpui-kit'
 source = Path(sys.argv[1]).resolve()
 destination = Path(__file__).resolve().parent

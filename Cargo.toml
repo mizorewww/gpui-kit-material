@@ -15,10 +15,10 @@ gpui-kit-material-color = { path = "crates/color", version = "0.1.1", default-fe
 
 # Kit owns application initialization and the Component layer; GPUI and Base must be
 # shared, so Base is the same release.
-gpui-kit = "1.1.0"
+gpui-kit = "1.2.0"
 # Base supplies presentation capabilities not exposed by Component; Kit selects
 # its engine backend along with the facade's public types.
-gpui-base = "1.1.0"
+gpui-base = "1.2.0"
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -42,7 +42,7 @@ lto = "fat"
 codegen-units = 1
 
 [patch.crates-io]
-# Kit 1.1.0's source with a manifest that keeps WASM single-threaded by default
+# Kit 1.2.0's source with a manifest that keeps WASM single-threaded by default
 # (vendor/gpui-kit/SOURCE.md); Symbols' `gpui-kit` is this one too.
 gpui-kit = { path = "vendor/gpui-kit" }
 # The engine's remaining local patches, for this workspace (docs/ARCHITECTURE.md).
