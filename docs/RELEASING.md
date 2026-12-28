@@ -24,15 +24,18 @@ How the crates reach crates.io. What a release must meet is in
     in place of `gpui-pre`) and `gpui-material-symbols` 0.6.0 on it: `gpui-kit-material`
     0.7.0.
 11. `gpui-kit` 1.1.0 (2026-12-21, tag `v1.1.0`, `gpui-fast` 0.1.24, official `gpui` 0.3.0)
-    and `gpui-material-symbols` 0.6.1 on it: `gpui-kit-material` 0.7.1.
+    and `gpui-material-symbols` 0.6.1 on it. Its port was not released: Kit 1.2.0 came out
+    before it merged.
+12. `gpui-kit` 1.2.0 (2026-12-28, tag `v1.2.0`, `gpui-fast` 0.1.25, official `gpui` 0.3.0)
+    and `gpui-material-symbols` 0.6.1 (`gpui-kit ^1.0`): `gpui-kit-material` 0.7.1.
 
 ## What the library needs from Kit
 
-Nothing unreleased. The workspace depends on crates.io `gpui-kit` and `gpui-base` 1.1.0
+Nothing unreleased. The workspace depends on crates.io `gpui-kit` and `gpui-base` 1.2.0
 and `gpui-material-symbols` 0.6.1, with no Git source, and `scripts/check-registry-consumer.sh` builds the packaged crate as
 crates.io would receive it, with no `[patch]`, natively and for
 `wasm32-unknown-unknown` (2026-11-09; natively again on 0.10.0, 2026-11-18, on 0.11.0, 2026-11-24, on 0.12.0,
-2026-12-01, on 0.13.0, 2026-12-07, on 1.0.0, 2026-12-15, and on 1.1.0, 2026-12-28). The browser build needs a nightly toolchain, as
+2026-12-01, on 0.13.0, 2026-12-07, on 1.0.0, 2026-12-15, on 1.1.0, 2026-12-28, and on 1.2.0, 2026-12-28). The browser build needs a nightly toolchain, as
 Kit's own WebAssembly guide says: published Kit enables its default `web-threads` feature
 (the Web platforms' `multithreaded`), whose `wasm_thread` uses `#![feature]`, so on stable
 it fails in `wasm_thread`, not in this library. The workspace's `vendor/gpui-kit` manifest
@@ -49,7 +52,8 @@ the `gpui-pre` snapshots; its `gpui-pre` feature keeps that name and selects the
 the minimum Rust. Since 1.1.0, each Base dialog layer draws at `(layer + 1) * 1000 + 10`,
 and Base's tooltips and Kit's toasts at `TOP_PRIORITY`, so the snackbar draws at
 `TOP_PRIORITY` and Material's tooltip one above it. `gpui-fast` is pinned to
-`=0.1.24`, the release Kit 1.1.0 names and this workspace vendors and tests.
+`=0.1.25`, the release Kit 1.2.0 names and this workspace vendors and tests. Since 1.2.0,
+a source copy of a quoted block separates its paragraphs with `>` lines.
 
 ## What stays vendored, and why
 
@@ -58,15 +62,15 @@ consumer patch set ([ARCHITECTURE.md](ARCHITECTURE.md#consumer-patch-set)).
 
 | Vendored | On | Why it is still vendored |
 | --- | --- | --- |
-| `gpui-kit` | crates.io 1.1.0 source, unchanged | Its manifest keeps WASM single-threaded by default; published Kit enables `web-threads` by default. |
-| `gpui-fast` | crates.io 0.1.24 | Hanging overflow spaces (`src/text_system/line_layout.rs`, `line_wrapper.rs`), waiting on zed-industries/zed#66644; a wheel over nested scroll containers scrolls only the innermost one it moves, for the gesture (`src/fast/layers/wheel_latch.rs`); test-harness repairs. 0.1.24 draws a view whose subtree read a scroll offset around its notified views itself, so `src/fast/splice.rs` is upstream's. |
-| `gpui-fast-apple` | crates.io 0.1.24 | Cascades rebuilt after `add_fonts`, which 0.1.23 lost when it rebuilt its text system (#112 was released in 0.1.14; 0.1.24 loads fonts without an `m` again); its `font_fallback` regression test with the Gallery's fonts. |
+| `gpui-kit` | crates.io 1.2.0 source, unchanged | Its manifest keeps WASM single-threaded by default; published Kit enables `web-threads` by default. |
+| `gpui-fast` | crates.io 0.1.25 | Hanging overflow spaces (`src/text_system/line_layout.rs`, `line_wrapper.rs`), waiting on zed-industries/zed#66644; a wheel over nested scroll containers scrolls only the innermost one it moves, for the gesture (`src/fast/layers/wheel_latch.rs`); test-harness repairs. 0.1.24 draws a view whose subtree read a scroll offset around its notified views itself, so `src/fast/splice.rs` is upstream's. |
+| `gpui-fast-apple` | crates.io 0.1.25 | Cascades rebuilt after `add_fonts`, which 0.1.23 lost when it rebuilt its text system (#112 was released in 0.1.14; 0.1.24 loads fonts without an `m` again); its `font_fallback` regression test with the Gallery's fonts. |
 | `gpui` (official) | crates.io 0.3.0 | Hanging overflow spaces and a `measure_all` list's measurement after a width change (`vendor/gpui/list-width-remeasure-patch.md`, released in gpui-fast 0.1.15 as #129), and the `em` metrics that gpui-fast has upstream, for the upstream backend, which has no PR channel of its own; test-harness repairs. Carried over unchanged from `gpui-pre` 0.3.16, which had the same files. |
 | `gpui_platform_apple`, `gpui_platform_web` | crates.io 0.3.0 | Fallback fonts, and the browser IME, for the upstream backend; gpui-fast 0.1.14 has them upstream. Carried over from `gpui-pre-apple` and `gpui-pre-web` 0.3.16. |
 
 Every Material gpui-fast PR (#104–#106, #108–#115, #119, #129) is in gpui-fast 0.1.15, so
 `gpui-fast-macos`, `-linux`, `-windows`, `-wgpu` and `-web` are no longer vendored: they
-come from crates.io 0.1.24 (`-wgpu`'s test-harness repairs only mattered to its own tests,
+come from crates.io 0.1.25 (`-wgpu`'s test-harness repairs only mattered to its own tests,
 which this workspace does not run). `scripts/vendor-gpui-fast.py --published <version>`
 records the vendored gpui-fast crates against a release's archives; `--rev` still
 packages an unreleased commit with upstream's release step.
@@ -82,7 +86,7 @@ RUSTUP_TOOLCHAIN=nightly-2026-10-31 \
     scripts/check-registry-consumer.sh --dir "$(mktemp -d)" --target wasm32-unknown-unknown
 ```
 
-The browser check uses the nightly Kit 1.1.0's WebAssembly build names (`crates/story-web/rust-toolchain.toml`).
+The browser check uses the nightly Kit 1.2.0's WebAssembly build names (`crates/story-web/rust-toolchain.toml`).
 
 CI's `release-readiness` job runs both on every push, and its `package` job runs
 `cargo publish --dry-run` of each library crate. To preview a Kit that is not released,
@@ -125,9 +129,10 @@ makes a GitHub release. Performance targets are not measured on that path.
 `material-v0.1.4`, `material-v0.2.0`, `material-v0.3.0`, and `material-v0.4.0` by hand
 on 2026-11-26); 0.1.5 has a changelog entry but no tag and no
 crates.io release. `gpui-kit-material` 0.7.0 follows Kit 1.0.0 (tag `material-v0.7.0`).
-`gpui-kit-material` 0.7.1 follows Kit 1.1.0: steps 1–5 are done by the automated port
-(2026-12-28; the WASM registry check runs in CI), and the four Gallery view-retention
-tests that failed on gpui-fast 0.1.23 pass on 0.1.24; the merge, `material-v0.7.1` tag
+`gpui-kit-material` 0.7.1 follows Kit 1.2.0 (its port began on Kit 1.1.0, which was not
+released with it): steps 1–5 are done by the automated port (2026-12-28; the WASM
+registry check runs in CI), and the four Gallery view-retention tests that failed on
+gpui-fast 0.1.23 pass on 0.1.24 and 0.1.25; the merge, `material-v0.7.1` tag
 and publish follow once CI is green. `gpui-kit-material-color`
 is unchanged since 0.1.1, so its manifest keeps `version = "0.1.1"` rather than the
 workspace's, and it is not released again.
